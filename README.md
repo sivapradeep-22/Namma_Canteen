@@ -5,7 +5,7 @@
 **A smarter way to order food, manage canteen queues, and improve campus dining experiences.**
 
 <p align="center">
-  <a href="https://aistudio.google.com/apps/77eaeba1-8a1f-4db1-a871-7d9c4484e8cc?showAssistant=true&showPreview=true&fullscreenApplet=true">
+  <a href="(https://namma-canteen-mit.ai.studio/)">
     🚀 View Live Project
   </a>
 </p>
