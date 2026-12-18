@@ -8,6 +8,7 @@ import {
   OrderStatusIndicator,
   OrderTimeline,
   PageHeader,
+  PageTransition,
   TokenQrPass,
 } from '../../components';
 import { useDocumentTitle } from '../../hooks';
@@ -41,8 +42,10 @@ export function StudentOrderDetailPage() {
   useDocumentTitle(order ? `Order ${order.token}` : 'Order Tracking');
 
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [rating, setRating] = useState<1 | 2 | 3 | 4 | 5>(5);
   const [comment, setComment] = useState('');
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
   if (!order) {
     return (
@@ -70,14 +73,29 @@ export function StudentOrderDetailPage() {
   const canCancel = order.status === 'received' || order.status === 'accepted';
   const existingFeedback = feedback.find((f) => f.orderId === order.id);
 
-  const handleFeedback = (event: FormEvent) => {
+  const handleFeedback = async (event: FormEvent) => {
     event.preventDefault();
-    submitFeedback({ orderId: order.id, rating, comment });
-    setComment('');
+    setSubmittingFeedback(true);
+    try {
+      const res = await submitFeedback({ orderId: order.id, rating, comment });
+      if (res.ok) setComment('');
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    setCancelling(true);
+    try {
+      const res = await cancelOrder(order.id, 'STUDENT_CANCELLED', 'Cancelled before preparation');
+      if (res.ok) setCancelOpen(false);
+    } finally {
+      setCancelling(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <Link to="/student/orders" className="inline-flex items-center gap-1.5 text-xs font-medium text-action hover:underline">
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         <span>Back to My Orders</span>
@@ -237,7 +255,7 @@ export function StudentOrderDetailPage() {
                     placeholder="Share optional feedback on food quality or pickup speed..."
                     className="w-full rounded-lg border border-line bg-canvas p-3 text-sm text-ink"
                   />
-                  <Button type="submit" size="sm">
+                  <Button type="submit" size="sm" loading={submittingFeedback}>
                     Submit feedback
                   </Button>
                 </form>
@@ -252,6 +270,7 @@ export function StudentOrderDetailPage() {
             canteenName={canteen.name}
             pickupLabel={order.pickupLabel}
             studentName={order.studentName}
+            qrPayload={order.qrPayload}
           />
           <div className="rounded-xl border border-line bg-surface p-4 text-xs text-ink-secondary shadow-card">
             <p className="font-medium text-ink">Need help with this order?</p>
@@ -286,15 +305,13 @@ export function StudentOrderDetailPage() {
           </Button>
           <Button
             variant="danger"
-            onClick={() => {
-              cancelOrder(order.id, 'STUDENT_CANCELLED', 'Cancelled before preparation');
-              setCancelOpen(false);
-            }}
+            loading={cancelling}
+            onClick={handleConfirmCancel}
           >
             Confirm cancel
           </Button>
         </div>
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

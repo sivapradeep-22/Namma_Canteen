@@ -5,6 +5,7 @@ import {
   EmptyState,
   OrderStatusIndicator,
   PageHeader,
+  PageTransition,
   ScopeNote,
   StatCard,
 } from '../../components';
@@ -18,6 +19,7 @@ export function StaffPaymentsPage() {
   const { orders, payments, recordCounterPayment } = useAppState();
   const [methodFilter, setMethodFilter] = useState<'all' | PaymentMethod>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | PaymentStatus>('all');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const pendingPayments = useMemo(
     () =>
@@ -55,8 +57,17 @@ export function StaffPaymentsPage() {
     return { pendingSum, counterPaid, upiPaid, walletPaid };
   }, [payments]);
 
+  const handleRecord = async (paymentId: string, method: 'cash_counter' | 'card_counter') => {
+    setBusyKey(`${paymentId}:${method}`);
+    try {
+      await recordCounterPayment(paymentId, method);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H06"
         title="Counter payments"
@@ -64,8 +75,9 @@ export function StaffPaymentsPage() {
       />
 
       <ScopeNote track="track-b">
-        All wallet and UPI/GPay entries are simulated demonstration records. Recording a counter
-        payment updates local demo state only — no payment gateway or card terminal is connected.
+        All wallet and UPI/GPay entries are simulated demonstration records persisted in PostgreSQL.
+        Recording a counter payment updates the order ledger and audit trail without connecting a
+        physical bank terminal.
       </ScopeNote>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -125,7 +137,9 @@ export function StaffPaymentsPage() {
                           <Button
                             size="sm"
                             variant="success"
-                            onClick={() => recordCounterPayment(payment.id, 'cash_counter')}
+                            loading={busyKey === `${payment.id}:cash_counter`}
+                            disabled={busyKey !== null}
+                            onClick={() => handleRecord(payment.id, 'cash_counter')}
                           >
                             <Banknote className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Record cash</span>
@@ -133,7 +147,9 @@ export function StaffPaymentsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => recordCounterPayment(payment.id, 'card_counter')}
+                            loading={busyKey === `${payment.id}:card_counter`}
+                            disabled={busyKey !== null}
+                            onClick={() => handleRecord(payment.id, 'card_counter')}
                           >
                             <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Record card</span>
@@ -231,6 +247,6 @@ export function StaffPaymentsPage() {
           </table>
         </div>
       </section>
-    </div>
+    </PageTransition>
   );
 }

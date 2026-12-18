@@ -8,7 +8,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { Button, EmptyState, OrderStatusIndicator, PageHeader, ScopeNote } from '../../components';
+import { Button, EmptyState, OrderStatusIndicator, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import type { Order } from '../../types';
@@ -58,6 +58,7 @@ export function StaffQrVerificationPage() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const [recordCash, setRecordCash] = useState(true);
+  const [verifying, setVerifying] = useState(false);
   const [outcome, setOutcome] = useState<VerifyOutcome | null>(null);
 
   const readyOrders = useMemo(
@@ -74,23 +75,28 @@ export function StaffQrVerificationPage() {
     [orders],
   );
 
-  const runVerify = (value: string) => {
-    const res = verifyAndCollectToken(value, recordCash);
-    setOutcome({
-      state: res.data?.state ?? 'invalid',
-      message: res.message,
-      order: res.data?.order,
-    });
-    if (res.ok) setTokenInput('');
+  const runVerify = async (value: string) => {
+    setVerifying(true);
+    try {
+      const res = await verifyAndCollectToken(value, recordCash);
+      setOutcome({
+        state: res.data?.state ?? 'invalid',
+        message: res.message,
+        order: res.data?.order,
+      });
+      if (res.ok) setTokenInput('');
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    runVerify(tokenInput);
+    void runVerify(tokenInput);
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track A (R1) · Interactive frontend demo · FR-57, FR-68"
         title="QR token verification"
@@ -113,8 +119,7 @@ export function StaffQrVerificationPage() {
       />
 
       <ScopeNote track="track-a">
-        Demonstration QR interface only. No device camera feed, barcode library, or cryptographic QR
-        signature verification is connected. Enter a token manually or choose a Ready token below.
+        Backend HMAC-SHA256 QR verification is active. Paste a signed <span className="font-mono">NCQR:...</span> pass payload or enter a token number (e.g. NC-001) to mark Ready orders Collected. Camera feed scanning is omitted in this browser demo.
       </ScopeNote>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -145,12 +150,12 @@ export function StaffQrVerificationPage() {
                   id="verify-token-input"
                   type="text"
                   value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
-                  placeholder="e.g. NC-001"
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  placeholder="e.g. NC-001 or NCQR:..."
                   autoComplete="off"
-                  className="min-h-11 flex-1 rounded-lg border border-line bg-canvas px-3.5 font-mono text-base font-semibold tracking-wider text-ink uppercase"
+                  className="min-h-11 flex-1 rounded-lg border border-line bg-canvas px-3.5 font-mono text-sm font-semibold tracking-wider text-ink"
                 />
-                <Button type="submit" size="lg">
+                <Button type="submit" size="lg" loading={verifying}>
                   Verify &amp; collect
                 </Button>
               </div>
@@ -269,7 +274,12 @@ export function StaffQrVerificationPage() {
                     <Button variant="ghost" size="sm" onClick={() => setTokenInput(order.token)}>
                       Fill
                     </Button>
-                    <Button variant="success" size="sm" onClick={() => runVerify(order.token)}>
+                    <Button
+                      variant="success"
+                      size="sm"
+                      disabled={verifying}
+                      onClick={() => runVerify(order.qrPayload || order.token)}
+                    >
                       Simulate scan
                     </Button>
                   </div>
@@ -279,6 +289,6 @@ export function StaffQrVerificationPage() {
           )}
         </div>
       </div>
-    </div>
+    </PageTransition>
   );
 }

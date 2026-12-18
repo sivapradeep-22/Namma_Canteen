@@ -7,6 +7,7 @@ import {
   FoodImage,
   Modal,
   PageHeader,
+  PageTransition,
   ScopeNote,
   StockStatusIndicator,
 } from '../../components';
@@ -69,6 +70,13 @@ export function AdminMenuPage() {
   // Archive confirm modal
   const [archiveTarget, setArchiveTarget] = useState<FoodItem | null>(null);
 
+  // Loading states
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [savingPrice, setSavingPrice] = useState(false);
+  const [savingStock, setSavingStock] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [archiving, setArchiving] = useState(false);
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return menuItems.filter((item) => {
@@ -130,62 +138,77 @@ export function AdminMenuPage() {
     setAllergens((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
   };
 
-  const handleSaveDetails = (event: FormEvent) => {
+  const handleSaveDetails = async (event: FormEvent) => {
     event.preventDefault();
     setFormError('');
-    const res = saveMenuItem({
-      id: editingId ?? undefined,
-      name,
-      tamilName,
-      description,
-      stallId: stallId || stalls[0]?.id || '',
-      categoryId: categoryId || categories[0]?.id || '',
-      imageUrl,
-      prepMinutes: Number(prepMinutes) || 5,
-      isRestockEligible,
-      requiresLunchCheckIn,
-      dietaryTags,
-      allergens,
-      ...(editingId
-        ? {}
-        : {
-            price: Number(initialPrice) || 30,
-            stockCount: Math.max(0, Math.trunc(Number(initialStock) || 0)),
-          }),
-    });
-    if (!res.ok) {
-      setFormError(res.message);
-      return;
+    setSavingDetails(true);
+    try {
+      const res = await saveMenuItem({
+        id: editingId ?? undefined,
+        name,
+        tamilName,
+        description,
+        stallId: stallId || stalls[0]?.id || '',
+        categoryId: categoryId || categories[0]?.id || '',
+        imageUrl,
+        prepMinutes: Number(prepMinutes) || 5,
+        isRestockEligible,
+        requiresLunchCheckIn,
+        dietaryTags,
+        allergens,
+        ...(editingId
+          ? {}
+          : {
+              price: Number(initialPrice) || 30,
+              stockCount: Math.max(0, Math.trunc(Number(initialStock) || 0)),
+            }),
+      });
+      if (!res.ok) {
+        setFormError(res.message);
+        return;
+      }
+      setFormOpen(false);
+    } finally {
+      setSavingDetails(false);
     }
-    setFormOpen(false);
   };
 
-  const handleSavePrice = (event: FormEvent) => {
+  const handleSavePrice = async (event: FormEvent) => {
     event.preventDefault();
     if (!priceTarget) return;
     setPriceError('');
-    const res = updateMenuItemPrice(priceTarget.id, Number(newPrice));
-    if (!res.ok) {
-      setPriceError(res.message);
-      return;
+    setSavingPrice(true);
+    try {
+      const res = await updateMenuItemPrice(priceTarget.id, Number(newPrice));
+      if (!res.ok) {
+        setPriceError(res.message);
+        return;
+      }
+      setPriceTarget(null);
+    } finally {
+      setSavingPrice(false);
     }
-    setPriceTarget(null);
   };
 
-  const handleSaveStock = (event: FormEvent) => {
+  const handleSaveStock = async (event: FormEvent) => {
     event.preventDefault();
     if (!stockTarget) return;
-    updateMenuItemStock(
-      stockTarget.id,
-      Math.trunc(Number(stockValue) || 0),
-      stockMode,
-      stockReason || 'Admin stock update',
-    );
-    setStockTarget(null);
+    setSavingStock(true);
+    try {
+      await updateMenuItemStock(
+        stockTarget.id,
+        Math.trunc(Number(stockValue) || 0),
+        stockMode,
+        stockReason || 'Admin stock update',
+      );
+      setStockTarget(null);
+    } finally {
+      setSavingStock(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H11, FR-H12, FR-H17"
         title="Menu & pricing management"
@@ -353,7 +376,15 @@ export function AdminMenuPage() {
                         <Button
                           variant={item.manualAvailable ? 'ghost' : 'success'}
                           size="sm"
-                          onClick={() => toggleItemAvailability(item.id)}
+                          loading={busyId === item.id}
+                          onClick={async () => {
+                            setBusyId(item.id);
+                            try {
+                              await toggleItemAvailability(item.id);
+                            } finally {
+                              setBusyId(null);
+                            }
+                          }}
                         >
                           {item.manualAvailable ? 'Hide' : 'Show'}
                         </Button>
@@ -603,10 +634,12 @@ export function AdminMenuPage() {
 
           {formError && <p className="text-xs font-medium text-danger">{formError}</p>}
           <div className="flex justify-end gap-2 border-t border-line pt-4">
-            <Button variant="outline" onClick={() => setFormOpen(false)}>
+            <Button variant="outline" onClick={() => setFormOpen(false)} disabled={savingDetails}>
               Cancel
             </Button>
-            <Button type="submit">{editingId ? 'Save details' : 'Create item'}</Button>
+            <Button type="submit" loading={savingDetails}>
+              {editingId ? 'Save details' : 'Create item'}
+            </Button>
           </div>
         </form>
       </Modal>
@@ -640,10 +673,12 @@ export function AdminMenuPage() {
           </div>
           {priceError && <p className="text-xs font-medium text-danger">{priceError}</p>}
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setPriceTarget(null)}>
+            <Button variant="outline" onClick={() => setPriceTarget(null)} disabled={savingPrice}>
               Cancel
             </Button>
-            <Button type="submit">Update price</Button>
+            <Button type="submit" loading={savingPrice}>
+              Update price
+            </Button>
           </div>
         </form>
       </Modal>
@@ -704,10 +739,12 @@ export function AdminMenuPage() {
             />
           </div>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setStockTarget(null)}>
+            <Button variant="outline" onClick={() => setStockTarget(null)} disabled={savingStock}>
               Cancel
             </Button>
-            <Button type="submit">Save stock</Button>
+            <Button type="submit" loading={savingStock}>
+              Save stock
+            </Button>
           </div>
         </form>
       </Modal>
@@ -720,20 +757,27 @@ export function AdminMenuPage() {
         size="sm"
       >
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setArchiveTarget(null)}>
+          <Button variant="outline" onClick={() => setArchiveTarget(null)} disabled={archiving}>
             Cancel
           </Button>
           <Button
             variant="danger"
-            onClick={() => {
-              if (archiveTarget) archiveMenuItem(archiveTarget.id);
-              setArchiveTarget(null);
+            loading={archiving}
+            onClick={async () => {
+              if (!archiveTarget) return;
+              setArchiving(true);
+              try {
+                await archiveMenuItem(archiveTarget.id);
+                setArchiveTarget(null);
+              } finally {
+                setArchiving(false);
+              }
             }}
           >
             Archive item
           </Button>
         </div>
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

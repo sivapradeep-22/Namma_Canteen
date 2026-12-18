@@ -1,4 +1,5 @@
-import { Button, PageHeader } from '../../components';
+import { useState } from 'react';
+import { Button, PageHeader, PageTransition } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import type { OrderStatus } from '../../types';
@@ -15,9 +16,19 @@ const COLUMNS: Array<{ status: OrderStatus; title: string; next?: OrderStatus; a
 export function StaffPreparationPage() {
   useDocumentTitle('Order Preparation Board');
   const { advanceOrderStatus, getNextAllowedStatuses, orders } = useAppState();
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const handleAdvance = async (orderId: string, nextStatus: OrderStatus) => {
+    setBusyKey(`${orderId}:${nextStatus}`);
+    try {
+      await advanceOrderStatus(orderId, nextStatus);
+    } finally {
+      setBusyKey(null);
+    }
+  };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H19"
         title="Order preparation board"
@@ -80,7 +91,9 @@ export function StaffPreparationPage() {
                               size="sm"
                               variant={col.status === 'preparing' ? 'success' : col.status === 'ready' ? 'secondary' : 'primary'}
                               className="w-full"
-                              onClick={() => advanceOrderStatus(order.id, col.next!)}
+                              loading={busyKey === `${order.id}:${col.next!}`}
+                              disabled={busyKey !== null}
+                              onClick={() => handleAdvance(order.id, col.next!)}
                             >
                               {col.actionLabel}
                             </Button>
@@ -89,7 +102,9 @@ export function StaffPreparationPage() {
                                 size="sm"
                                 variant="outline"
                                 className="w-full"
-                                onClick={() => advanceOrderStatus(order.id, 'ready')}
+                                loading={busyKey === `${order.id}:ready`}
+                                disabled={busyKey !== null}
+                                onClick={() => handleAdvance(order.id, 'ready')}
                               >
                                 Snack direct ready
                               </Button>
@@ -105,6 +120,6 @@ export function StaffPreparationPage() {
           );
         })}
       </div>
-    </div>
+    </PageTransition>
   );
 }

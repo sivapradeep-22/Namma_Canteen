@@ -1,6 +1,6 @@
 import { Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { EmptyState, PageHeader, ScopeNote, StatCard } from '../../components';
+import { EmptyState, PageHeader, PageTransition, ScopeNote, StatCard } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import { cn, formatShortDateTime } from '../../utils';
@@ -39,16 +39,16 @@ export function AdminFeedbackPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
-        kicker="Track A (R1) · Interactive frontend demo · FR-83 to FR-86"
+        kicker="Track A (R1) · PostgreSQL persistence · FR-83 to FR-86"
         title="Feedback & ratings"
         description="Aggregate student ratings by stall and read verified feedback from collected orders."
       />
 
       <ScopeNote track="track-a">
-        Only collected orders can be rated once per order (BR-11, FR-84). Feedback is stored in
-        browser demonstration state.
+        Only collected orders can be rated once per order (BR-11, FR-84). Feedback is persisted in
+        PostgreSQL and verified server-side.
       </ScopeNote>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
@@ -161,6 +161,6 @@ export function AdminFeedbackPage() {
           })}
         </ul>
       )}
-    </div>
+    </PageTransition>
   );
 }

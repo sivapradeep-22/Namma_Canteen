@@ -1,6 +1,8 @@
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useAppState } from '../state';
 import { cn } from '../utils';
+import { MOTION_EASE } from './MotionPrimitives';
 
 const TONE_MAP = {
   success: { icon: CheckCircle2, cls: 'border-success-border bg-success-soft text-success' },
@@ -11,6 +13,7 @@ const TONE_MAP = {
 
 export function ToastViewport() {
   const { toasts, dismissToast } = useAppState();
+  const reduced = useReducedMotion();
 
   return (
     <div
@@ -18,30 +21,36 @@ export function ToastViewport() {
       aria-atomic="false"
       className="pointer-events-none fixed right-4 bottom-18 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 md:bottom-4"
     >
-      {toasts.map((toast) => {
-        const { icon: Icon, cls } = TONE_MAP[toast.tone];
-        return (
-          <div
-            key={toast.id}
-            role="status"
-            className={cn(
-              'pointer-events-auto flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-sm shadow-drawer',
-              cls,
-            )}
-          >
-            <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <p className="flex-1 text-xs font-medium leading-relaxed sm:text-sm">{toast.message}</p>
-            <button
-              type="button"
-              onClick={() => dismissToast(toast.id)}
-              aria-label="Dismiss notification"
-              className="shrink-0 rounded p-0.5 opacity-75 hover:opacity-100 cursor-pointer"
+      <AnimatePresence initial={false}>
+        {toasts.map((toast) => {
+          const { icon: Icon, cls } = TONE_MAP[toast.tone];
+          return (
+            <motion.div
+              key={toast.id}
+              role="status"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, x: 20, scale: 0.96 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, x: 20, scale: 0.96 }}
+              transition={{ duration: reduced ? 0.01 : 0.22, ease: MOTION_EASE }}
+              className={cn(
+                'pointer-events-auto flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-sm shadow-drawer',
+                cls,
+              )}
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        );
-      })}
+              <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p className="flex-1 text-xs font-medium leading-relaxed sm:text-sm">{toast.message}</p>
+              <button
+                type="button"
+                onClick={() => dismissToast(toast.id)}
+                aria-label="Dismiss notification"
+                className="shrink-0 rounded p-0.5 opacity-75 hover:opacity-100 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </motion.div>
+          );
+        })}
+      </AnimatePresence>
     </div>
   );
 }

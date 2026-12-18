@@ -1,6 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, CreditCard, Lock, Unlock } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { Button, PageHeader, ScopeNote } from '../../components';
+import { AnimatedNumber, Button, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import { cn, formatCurrency, formatPaymentMethod, formatShortDateTime } from '../../utils';
@@ -24,8 +24,10 @@ export function StudentWalletPage() {
 
   const [topUpAmount, setTopUpAmount] = useState('200');
   const [topUpError, setTopUpError] = useState('');
+  const [topUpLoading, setTopUpLoading] = useState(false);
   const [pin, setPin] = useState('');
   const [cardError, setCardError] = useState('');
+  const [cardLoading, setCardLoading] = useState(false);
   const [historyTab, setHistoryTab] = useState<'wallet' | 'payments'>('wallet');
 
   const wallet = activeStudent ? wallets[activeStudent.id] : undefined;
@@ -44,23 +46,43 @@ export function StudentWalletPage() {
     [activeStudent?.name, payments],
   );
 
-  const handleTopUp = (event: FormEvent) => {
+  const handleTopUp = async (event: FormEvent) => {
     event.preventDefault();
     setTopUpError('');
-    const res = topUpWallet(Number(topUpAmount));
-    if (!res.ok) setTopUpError(res.message);
+    setTopUpLoading(true);
+    try {
+      const res = await topUpWallet(Number(topUpAmount));
+      if (!res.ok) setTopUpError(res.message);
+    } finally {
+      setTopUpLoading(false);
+    }
   };
 
-  const handleCardPinSubmit = (event: FormEvent) => {
+  const handleCardPinSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setCardError('');
-    const res = card?.isFrozen ? unfreezeCard(pin) : tapInCard(pin);
-    if (!res.ok) setCardError(res.message);
-    else setPin('');
+    setCardLoading(true);
+    try {
+      const res = card?.isFrozen ? await unfreezeCard(pin) : await tapInCard(pin);
+      if (!res.ok) setCardError(res.message);
+      else setPin('');
+    } finally {
+      setCardLoading(false);
+    }
+  };
+
+  const handleFreezeCard = async () => {
+    setCardError('');
+    setCardLoading(true);
+    try {
+      await freezeCard();
+    } finally {
+      setCardLoading(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H01 to FR-H06"
         title="Wallet & campus ID card"
@@ -68,8 +90,8 @@ export function StudentWalletPage() {
       />
 
       <ScopeNote track="track-b">
-        Simulated wallet and ID card for Track B demonstration. No real bank, UPI, or payment
-        gateway integration is connected. Default PIN for seeded students is 1234.
+        Simulated wallet and ID card persisted in PostgreSQL for Track B demonstration. No real bank,
+        UPI, or external payment gateway is connected. Default PIN for seeded students is 1234.
       </ScopeNote>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -77,7 +99,7 @@ export function StudentWalletPage() {
         <section className="rounded-xl border border-line bg-surface p-6 shadow-card lg:col-span-6">
           <p className="text-xs font-medium text-ink-muted">Demo wallet balance</p>
           <p className="mt-1.5 font-mono text-4xl font-bold text-ink tabular-nums">
-            {formatCurrency(balance)}
+            <AnimatedNumber value={balance} format={(n) => formatCurrency(n)} />
           </p>
           <p className="mt-1 text-xs text-ink-secondary tabular-nums">
             Maximum balance cap: {formatCurrency(settings.maxWalletBalance)} (FR-51)
@@ -113,7 +135,7 @@ export function StudentWalletPage() {
                 aria-label="Top-up amount in rupees"
                 className="min-h-10 w-36 rounded-lg border border-line bg-canvas px-3 font-mono text-sm text-ink tabular-nums"
               />
-              <Button type="submit">Add demo credit</Button>
+              <Button type="submit" loading={topUpLoading}>Add demo credit</Button>
             </div>
             {topUpError && <p role="alert" className="text-xs text-danger">{topUpError}</p>}
           </form>
@@ -171,7 +193,7 @@ export function StudentWalletPage() {
                 placeholder="4–6 digit PIN (1234)"
                 className="min-h-10 w-48 rounded-lg border border-line bg-canvas px-3 font-mono text-sm text-ink"
               />
-              <Button type="submit" variant={card?.isFrozen ? 'brand' : 'secondary'}>
+              <Button type="submit" variant={card?.isFrozen ? 'brand' : 'secondary'} loading={cardLoading}>
                 {card?.isFrozen ? (
                   <>
                     <Unlock className="h-4 w-4" aria-hidden="true" />
@@ -187,7 +209,7 @@ export function StudentWalletPage() {
 
           {!card?.isFrozen && (
             <div className="mt-4 border-t border-line pt-4">
-              <Button variant="outline" size="sm" onClick={() => { setCardError(''); freezeCard(); }}>
+              <Button variant="outline" size="sm" loading={cardLoading} onClick={handleFreezeCard}>
                 <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Freeze card immediately (no PIN required)</span>
               </Button>
@@ -301,6 +323,6 @@ export function StudentWalletPage() {
           </div>
         )}
       </section>
-    </div>
+    </PageTransition>
   );
 }

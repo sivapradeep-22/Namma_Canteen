@@ -1,6 +1,6 @@
 import { Megaphone } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Button, EmptyState, PageHeader, ScopeNote } from '../../components';
+import { Button, EmptyState, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import { formatShortDateTime } from '../../utils';
@@ -13,30 +13,37 @@ export function AdminNotificationsPage() {
   const [message, setMessage] = useState('');
   const [audience, setAudience] = useState<'all' | 'students' | 'staff'>('all');
   const [error, setError] = useState('');
+  const [publishing, setPublishing] = useState(false);
 
-  const handlePublish = (event: FormEvent) => {
+  const handlePublish = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
-    const res = publishAnnouncement({ title, message, audience });
-    if (!res.ok) {
-      setError(res.message);
-      return;
+    setPublishing(true);
+    try {
+      const res = await publishAnnouncement({ title, message, audience });
+      if (!res.ok) {
+        setError(res.message);
+        return;
+      }
+      setTitle('');
+      setMessage('');
+    } finally {
+      setPublishing(false);
     }
-    setTitle('');
-    setMessage('');
   };
 
   return (
-    <div className="space-y-8">
+    <PageTransition className="space-y-8">
       <PageHeader
-        kicker="Track A (R2) · Interactive frontend demo · FR-104"
+        kicker="Track A (R2) · PostgreSQL + SSE · FR-104"
         title="Announcements & notices"
         description="Broadcast canteen announcements to students and staff, and review incoming administrative alerts."
       />
 
       <ScopeNote track="track-a">
-        Publishing an announcement immediately delivers a local in-app notification to the chosen
-        audience in this browser session. No email, SMS, or push service is connected.
+        Publishing an announcement stores the notice in PostgreSQL and delivers live in-app
+        notifications to the chosen audience via SSE. No external email, SMS, or push service is
+        connected.
       </ScopeNote>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -92,7 +99,7 @@ export function AdminNotificationsPage() {
             />
           </div>
           {error && <p className="text-xs font-medium text-danger">{error}</p>}
-          <Button type="submit" className="w-full">
+          <Button type="submit" className="w-full" loading={publishing}>
             Publish notice
           </Button>
         </form>
@@ -128,6 +135,6 @@ export function AdminNotificationsPage() {
       <section className="border-t border-line pt-6">
         <NotificationsPage role="admin" embedded />
       </section>
-    </div>
+    </PageTransition>
   );
 }

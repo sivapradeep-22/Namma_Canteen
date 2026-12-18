@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { EmptyState, PageHeader, ScopeNote } from '../../components';
+import { EmptyState, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import { formatShortDateTime } from '../../utils';
@@ -34,7 +34,7 @@ export function AdminAuditLogsPage() {
   }, [actionFilter, auditLogs, query]);
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H09, FR-107 · Read-only"
         title="Audit logs"
@@ -42,8 +42,8 @@ export function AdminAuditLogsPage() {
       />
 
       <ScopeNote track="track-b">
-        Audit log entries cannot be edited or deleted from this interface. In production, these
-        records are written server-side into an append-only database table.
+        Audit log entries cannot be edited or deleted. Records are written server-side into an
+        append-only PostgreSQL table enforced by database triggers (trg_audit_logs_append_only).
       </ScopeNote>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -114,6 +114,6 @@ export function AdminAuditLogsPage() {
           </table>
         </div>
       )}
-    </div>
+    </PageTransition>
   );
 }

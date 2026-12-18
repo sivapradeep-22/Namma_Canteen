@@ -1,7 +1,7 @@
 import { Star } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, PageHeader, ScopeNote } from '../../components';
+import { Button, EmptyState, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import type { ComplaintCategory } from '../../types';
@@ -26,10 +26,12 @@ export function StudentSupportPage() {
   const [orderId, setOrderId] = useState(searchParams.get('orderId') ?? '');
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
+  const [submittingComplaint, setSubmittingComplaint] = useState(false);
 
   const [fbOrderId, setFbOrderId] = useState('');
   const [rating, setRating] = useState<1 | 2 | 3 | 4 | 5>(5);
   const [comment, setComment] = useState('');
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
   const ownOrders = useMemo(
     () => orders.filter((o) => o.studentId === activeStudent?.id),
@@ -54,27 +56,37 @@ export function StudentSupportPage() {
     [activeStudent?.id, feedback],
   );
 
-  const handleComplaintSubmit = (event: FormEvent) => {
+  const handleComplaintSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
-    const res = submitComplaint({ category, description, orderId: orderId || undefined });
-    if (!res.ok) setError(res.message);
-    else setDescription('');
+    setSubmittingComplaint(true);
+    try {
+      const res = await submitComplaint({ category, description, orderId: orderId || undefined });
+      if (!res.ok) setError(res.message);
+      else setDescription('');
+    } finally {
+      setSubmittingComplaint(false);
+    }
   };
 
-  const handleFeedbackSubmit = (event: FormEvent) => {
+  const handleFeedbackSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const target = fbOrderId || ratableOrders[0]?.id;
     if (!target) return;
-    const res = submitFeedback({ orderId: target, rating, comment });
-    if (res.ok) {
-      setComment('');
-      setFbOrderId('');
+    setSubmittingFeedback(true);
+    try {
+      const res = await submitFeedback({ orderId: target, rating, comment });
+      if (res.ok) {
+        setComment('');
+        setFbOrderId('');
+      }
+    } finally {
+      setSubmittingFeedback(false);
     }
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track A · Interactive frontend demo · FR-83, FR-102"
         title="Complaints & feedback"
@@ -170,7 +182,7 @@ export function StudentSupportPage() {
               />
             </div>
             {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-            <Button type="submit">Submit complaint</Button>
+            <Button type="submit" loading={submittingComplaint}>Submit complaint</Button>
           </form>
 
           <section className="space-y-3 lg:col-span-7">
@@ -254,7 +266,7 @@ export function StudentSupportPage() {
                   placeholder="Write a brief comment..."
                   className="w-full rounded-lg border border-line bg-canvas p-3 text-sm text-ink"
                 />
-                <Button type="submit">Submit rating</Button>
+                <Button type="submit" loading={submittingFeedback}>Submit rating</Button>
               </form>
             )}
           </section>
@@ -283,6 +295,6 @@ export function StudentSupportPage() {
           </section>
         </div>
       )}
-    </div>
+    </PageTransition>
   );
 }

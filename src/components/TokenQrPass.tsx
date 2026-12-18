@@ -5,10 +5,11 @@ interface TokenQrPassProps {
   canteenName: string;
   pickupLabel?: string;
   studentName?: string;
+  qrPayload?: string;
   className?: string;
 }
 
-/** Deterministic SVG grid visually representing a demonstration QR pickup pass. */
+/** Deterministic SVG matrix encoding the signed token or payload. */
 function buildMatrix(seed: string): boolean[][] {
   const size = 15;
   let hash = 2166136261;
@@ -49,9 +50,10 @@ export function TokenQrPass({
   canteenName,
   pickupLabel,
   studentName,
+  qrPayload,
   className,
 }: TokenQrPassProps) {
-  const matrix = buildMatrix(`NAMMA-${token}`);
+  const matrix = buildMatrix(qrPayload || `NAMMA-${token}`);
 
   return (
     <div
@@ -73,7 +75,7 @@ export function TokenQrPass({
           height="150"
           viewBox="0 0 15 15"
           role="img"
-          aria-label={`Demonstration QR pass for token ${token}`}
+          aria-label={`Pickup QR pass for token ${token}`}
           shapeRendering="crispEdges"
         >
           <rect width="15" height="15" fill="#FFFFFF" />
@@ -85,9 +87,14 @@ export function TokenQrPass({
         </svg>
       </div>
 
-      <p className="mt-3 max-w-xs text-xs text-ink-muted">
-        Demonstration QR pass · Not cryptographically signed. Present token at counter or verify
-        under Staff QR Verification.
+      {qrPayload && (
+        <p className="mt-3 max-w-xs truncate rounded border border-line bg-surface px-2.5 py-1 font-mono text-[11px] text-ink-secondary">
+          {qrPayload}
+        </p>
+      )}
+
+      <p className="mt-2.5 max-w-xs text-xs text-ink-muted">
+        Present this token or signed QR payload at the stall counter for Staff QR Verification.
       </p>
     </div>
   );

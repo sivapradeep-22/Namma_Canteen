@@ -1,7 +1,7 @@
 import { ArrowRight, ChevronDown, ChevronUp, Clock, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FoodImage, PageHeader, ScopeNote } from '../../components';
+import { FoodImage, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { ProgressBar } from '../../components/ProgressBar';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
@@ -56,7 +56,7 @@ export function QueueForecastPage() {
   }, [allForecasts, categoryFilter, sortBy]);
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · Demo UI · Track A R2 (FR-90)"
         title="Queue Waiting Time Forecast"
@@ -348,6 +348,6 @@ export function QueueForecastPage() {
           );
         })}
       </div>
-    </div>
+    </PageTransition>
   );
 }

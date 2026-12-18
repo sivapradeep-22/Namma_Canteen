@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { EmptyState, OrderStatusIndicator, PageHeader, ScopeNote, StatCard } from '../../components';
+import { EmptyState, OrderStatusIndicator, PageHeader, PageTransition, ScopeNote, StatCard } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import type { PaymentMethod } from '../../types';
@@ -138,9 +138,9 @@ export function AdminReconciliationPage() {
   }, [nonCancelled, paymentByOrderId]);
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
-        kicker="Track A (R1) · Interactive frontend demo · FR-89"
+        kicker="Track A (R1) · PostgreSQL ledger verification · FR-89"
         title="Daily reconciliation"
         description="Cross-check order totals against recorded payment entries to spot pending collections or mismatches."
         actions={
@@ -275,6 +275,6 @@ export function AdminReconciliationPage() {
           </div>
         )}
       </section>
-    </div>
+    </PageTransition>
   );
 }

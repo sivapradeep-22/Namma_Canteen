@@ -7,6 +7,9 @@ import {
   FoodImage,
   Modal,
   PageHeader,
+  PageTransition,
+  StaggerItem,
+  StaggerList,
   StockStatusIndicator,
 } from '../../components';
 import { useDocumentTitle } from '../../hooks';
@@ -119,7 +122,7 @@ export function StudentMenuPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H12, FR-H17"
         title="Digital menu"
@@ -278,7 +281,7 @@ export function StudentMenuPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <StaggerList className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredItems.map((item) => {
             const stall = stalls.find((s) => s.id === item.stallId);
             const rating = stallRatings[item.stallId];
@@ -286,17 +289,21 @@ export function StudentMenuPage() {
             const stockStatus = getStockStatus(available ? item.stockCount : 0, settings.lowStockThreshold);
 
             return (
-              <article
-                key={item.id}
-                className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-colors hover:border-line-strong"
-              >
-                <button
-                  type="button"
-                  onClick={() => openDetails(item)}
-                  className="block w-full text-left cursor-pointer"
+              <StaggerItem key={item.id}>
+                <article
+                  className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-colors hover:border-line-strong"
                 >
-                  <FoodImage src={item.imageUrl} alt={item.name} className="aspect-[4/3] w-full" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => openDetails(item)}
+                    className="block w-full overflow-hidden text-left cursor-pointer"
+                  >
+                    <FoodImage
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
+                    />
+                  </button>
                 <div className="flex flex-1 flex-col justify-between p-4">
                   <div>
                     <p className="text-xs text-ink-muted">
@@ -355,10 +362,11 @@ export function StudentMenuPage() {
                     </div>
                   </div>
                 </div>
-              </article>
+                </article>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerList>
       )}
 
       {/* Item details dialog */}
@@ -459,6 +467,6 @@ export function StudentMenuPage() {
           </div>
         )}
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

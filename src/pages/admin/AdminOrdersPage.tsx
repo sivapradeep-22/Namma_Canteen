@@ -7,6 +7,7 @@ import {
   OrderStatusIndicator,
   OrderTimeline,
   PageHeader,
+  PageTransition,
 } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
@@ -43,7 +44,7 @@ export function AdminOrdersPage() {
   const selectedPayment = selected ? payments.find((p) => p.orderId === selected.id) : undefined;
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H14, FR-H18"
         title="Order management"
@@ -277,6 +278,6 @@ export function AdminOrdersPage() {
           </div>
         )}
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

@@ -7,6 +7,7 @@ import {
   OrderStatusIndicator,
   OrderTimeline,
   PageHeader,
+  PageTransition,
 } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
@@ -35,6 +36,7 @@ export function StaffLiveQueuePage() {
     cancelOrder,
     getNextAllowedStatuses,
     orders,
+    recentOrderIds,
     stalls,
   } = useAppState();
 
@@ -44,6 +46,8 @@ export function StaffLiveQueuePage() {
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [reasonCode, setReasonCode] = useState<string>(CANCEL_REASONS[0]);
   const [cancelNote, setCancelNote] = useState('');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -61,16 +65,32 @@ export function StaffLiveQueuePage() {
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }, [orders, query, statusFilter]);
 
-  const handleCancel = (event: FormEvent) => {
+  const handleCancel = async (event: FormEvent) => {
     event.preventDefault();
     if (!cancelTarget) return;
-    cancelOrder(cancelTarget.id, reasonCode, cancelNote);
-    setCancelTarget(null);
-    setCancelNote('');
+    setCancelling(true);
+    try {
+      const res = await cancelOrder(cancelTarget.id, reasonCode, cancelNote);
+      if (res.ok) {
+        setCancelTarget(null);
+        setCancelNote('');
+      }
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const triggerAdvance = async (orderId: string, nextStatus: OrderStatus) => {
+    setBusyKey(`${orderId}:${nextStatus}`);
+    try {
+      await advanceOrderStatus(orderId, nextStatus);
+    } finally {
+      setBusyKey(null);
+    }
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H11, FR-H18, FR-H19, BR-25"
         title="Live order management"
@@ -129,11 +149,15 @@ export function StaffLiveQueuePage() {
             const allowed = getNextAllowedStatuses(order);
             const stall = stalls.find((s) => s.id === order.stallId);
             const canCancel = isActiveOrderStatus(order.status);
+            const isRecentArrival = recentOrderIds.includes(order.id);
 
             return (
               <article
                 key={order.id}
-                className="flex flex-col justify-between rounded-xl border border-line bg-surface p-5 shadow-card"
+                className={cn(
+                  'flex flex-col justify-between rounded-xl border bg-surface p-5 shadow-card transition-colors duration-300',
+                  isRecentArrival ? 'border-brand ring-2 ring-brand/25' : 'border-line',
+                )}
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
@@ -181,22 +205,45 @@ export function StaffLiveQueuePage() {
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3.5">
                   <div className="flex flex-wrap gap-2">
                     {allowed.includes('accepted') && (
-                      <Button size="sm" onClick={() => advanceOrderStatus(order.id, 'accepted')}>
+                      <Button
+                        size="sm"
+                        loading={busyKey === `${order.id}:accepted`}
+                        disabled={busyKey !== null}
+                        onClick={() => triggerAdvance(order.id, 'accepted')}
+                      >
                         Accept
                       </Button>
                     )}
                     {allowed.includes('preparing') && (
-                      <Button size="sm" variant="brand" onClick={() => advanceOrderStatus(order.id, 'preparing')}>
+                      <Button
+                        size="sm"
+                        variant="brand"
+                        loading={busyKey === `${order.id}:preparing`}
+                        disabled={busyKey !== null}
+                        onClick={() => triggerAdvance(order.id, 'preparing')}
+                      >
                         Start preparing
                       </Button>
                     )}
                     {allowed.includes('ready') && (
-                      <Button size="sm" variant="success" onClick={() => advanceOrderStatus(order.id, 'ready')}>
+                      <Button
+                        size="sm"
+                        variant="success"
+                        loading={busyKey === `${order.id}:ready`}
+                        disabled={busyKey !== null}
+                        onClick={() => triggerAdvance(order.id, 'ready')}
+                      >
                         {order.status === 'accepted' ? 'Direct to ready (snack)' : 'Mark ready'}
                       </Button>
                     )}
                     {allowed.includes('collected') && (
-                      <Button size="sm" variant="secondary" onClick={() => advanceOrderStatus(order.id, 'collected')}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        loading={busyKey === `${order.id}:collected`}
+                        disabled={busyKey !== null}
+                        onClick={() => triggerAdvance(order.id, 'collected')}
+                      >
                         Complete pickup
                       </Button>
                     )}
@@ -290,12 +337,12 @@ export function StaffLiveQueuePage() {
             <Button variant="outline" onClick={() => setCancelTarget(null)}>
               Back
             </Button>
-            <Button type="submit" variant="danger">
+            <Button type="submit" variant="danger" loading={cancelling}>
               Confirm cancellation
             </Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

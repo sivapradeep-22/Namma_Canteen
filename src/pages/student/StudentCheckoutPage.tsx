@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, CreditCard, Lock, Smartphone, Wallet } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, EmptyState, PageHeader, ScopeNote } from '../../components';
+import { Button, EmptyState, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { createIdempotencyKey } from '../../services';
 import { useAppState } from '../../state';
@@ -28,7 +28,10 @@ export function StudentCheckoutPage() {
   );
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState('');
+  const [tapInLoading, setTapInLoading] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [duplicatePrompt, setDuplicatePrompt] = useState(false);
   const idempotencyRef = useRef<string>(createIdempotencyKey('chk'));
 
   const resolved = useMemo(
@@ -69,26 +72,41 @@ export function StudentCheckoutPage() {
     );
   }
 
-  const handleQuickTapIn = (event: FormEvent) => {
+  const handleQuickTapIn = async (event: FormEvent) => {
     event.preventDefault();
     setPinError('');
-    const res = tapInCard(pin);
-    if (!res.ok) setPinError(res.message);
-    else setPin('');
+    setTapInLoading(true);
+    try {
+      const res = await tapInCard(pin);
+      if (!res.ok) setPinError(res.message);
+      else setPin('');
+    } finally {
+      setTapInLoading(false);
+    }
   };
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async (confirmDuplicate = false) => {
     setSubmitError('');
-    const res = placeOrder({
-      paymentMethod,
-      pickupSlotId: slot?.id ?? '',
-      idempotencyKey: idempotencyRef.current,
-    });
-    if (!res.ok || !res.data) {
-      setSubmitError(res.message);
-      return;
+    setDuplicatePrompt(false);
+    setSubmitting(true);
+    try {
+      const res = await placeOrder({
+        paymentMethod,
+        pickupSlotId: slot?.id ?? '',
+        idempotencyKey: confirmDuplicate ? createIdempotencyKey('chk-dup') : idempotencyRef.current,
+        confirmDuplicate,
+      });
+      if (!res.ok || !res.data) {
+        if (res.code === 'DUPLICATE_CART_SUBMISSION') {
+          setDuplicatePrompt(true);
+        }
+        setSubmitError(res.message);
+        return;
+      }
+      navigate(`/student/orders/${res.data.order.id}`);
+    } finally {
+      setSubmitting(false);
     }
-    navigate(`/student/orders/${res.data.order.id}`);
   };
 
   const paymentOptions = [
@@ -118,7 +136,7 @@ export function StudentCheckoutPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H05, FR-H06, FR-H10, FR-H16"
         title="Checkout"
@@ -126,8 +144,9 @@ export function StudentCheckoutPage() {
       />
 
       <ScopeNote track="track-b">
-        No live payment gateway is connected. Submitting generates a sequential daily token (NC-XXX)
-        in browser state and deducts demo stock immediately on placement (Decision D-2).
+        No live external payment gateway is connected. Submitting executes an atomic PostgreSQL
+        transaction that generates a sequential daily token (NC-XXX) and deducts portion stock
+        immediately on placement (Decision D-2).
       </ScopeNote>
 
       {needsLunchTapIn && !checkedIn && (
@@ -156,7 +175,7 @@ export function StudentCheckoutPage() {
                   aria-label="Card PIN for lunch tap-in"
                   className="min-h-9 w-44 rounded-lg border border-line bg-surface px-3 font-mono text-sm text-ink"
                 />
-                <Button type="submit" size="sm" variant="secondary">
+                <Button type="submit" size="sm" variant="secondary" loading={tapInLoading}>
                   Tap in now
                 </Button>
               </form>
@@ -250,17 +269,30 @@ export function StudentCheckoutPage() {
           </dl>
 
           {submitError && (
-            <p role="alert" className="mt-4 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger">
-              {submitError}
-            </p>
+            <div role="alert" className="mt-4 rounded-lg border border-danger-border bg-danger-soft px-3 py-2.5 text-xs text-danger">
+              <p>{submitError}</p>
+              {duplicatePrompt && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={submitting}
+                  className="mt-2"
+                  onClick={() => handlePlaceOrder(true)}
+                >
+                  Confirm duplicate order anyway
+                </Button>
+              )}
+            </div>
           )}
 
           <div className="mt-5 flex flex-col gap-2">
             <Button
               size="lg"
               className="w-full"
+              loading={submitting}
               disabled={(needsLunchTapIn && !checkedIn) || settings.isCanteenClosed}
-              onClick={handlePlaceOrder}
+              onClick={() => handlePlaceOrder(false)}
             >
               Confirm demo order · {formatCurrency(total)}
             </Button>
@@ -273,6 +305,6 @@ export function StudentCheckoutPage() {
           </div>
         </aside>
       </div>
-    </div>
+    </PageTransition>
   );
 }

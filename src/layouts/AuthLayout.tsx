@@ -1,12 +1,12 @@
 import { Link, Outlet } from 'react-router-dom';
-import { BrandMark, SkipLink } from '../components';
+import { BrandMark, PageTransition, SkipLink } from '../components';
 
 export function AuthLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <SkipLink />
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
           <BrandMark to="/" />
           <nav aria-label="Account navigation" className="hidden items-center gap-6 text-sm sm:flex">
             <Link
@@ -32,7 +32,9 @@ export function AuthLayout() {
       </header>
 
       <main id="main-content" className="flex flex-1 items-start px-4 py-10 sm:px-6 sm:py-16">
-        <Outlet />
+        <PageTransition className="w-full">
+          <Outlet />
+        </PageTransition>
       </main>
     </div>
   );

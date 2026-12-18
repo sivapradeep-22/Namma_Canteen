@@ -1,6 +1,6 @@
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
-import { Button, PageHeader, ScopeNote } from '../../components';
+import { Button, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import { ALL_PERMISSION_CODES } from '../../types';
@@ -10,21 +10,22 @@ export function AdminPermissionsPage() {
   useDocumentTitle('Permissions Matrix');
   const { staff, toggleStaffPermission } = useAppState();
   const [selectedId, setSelectedId] = useState(() => staff[0]?.id ?? '');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const selected = staff.find((s) => s.id === selectedId) ?? staff[0] ?? null;
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
-        kicker="Track A (R1) · Interactive frontend demo · FR-98"
+        kicker="Track A (R1) · Server-enforced RBAC · FR-98"
         title="Permissions matrix"
         description="Configure all 18 Blueprint permission codes individually per canteen staff account."
       />
 
       <ScopeNote track="track-a">
-        Permissions are demonstrated in frontend state and every toggle is appended to the Audit
-        Log. Administrator accounts permanently retain AUDIT_VIEW and USER_MANAGE and cannot have
-        them revoked.
+        Permissions are persisted in PostgreSQL, enforced by backend middleware on every mutation,
+        and appended to the Audit Log. Administrator accounts permanently retain AUDIT_VIEW and
+        USER_MANAGE and cannot have them revoked.
       </ScopeNote>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -81,7 +82,16 @@ export function AdminPermissionsPage() {
                         size="sm"
                         variant={granted ? 'success' : 'outline'}
                         aria-pressed={granted}
-                        onClick={() => toggleStaffPermission(selected.id, perm.code)}
+                        loading={busyKey === `${selected.id}:${perm.code}`}
+                        onClick={async () => {
+                          const key = `${selected.id}:${perm.code}`;
+                          setBusyKey(key);
+                          try {
+                            await toggleStaffPermission(selected.id, perm.code);
+                          } finally {
+                            setBusyKey(null);
+                          }
+                        }}
                       >
                         {granted ? 'Enabled' : 'Disabled'}
                       </Button>
@@ -93,6 +103,6 @@ export function AdminPermissionsPage() {
           </table>
         </div>
       )}
-    </div>
+    </PageTransition>
   );
 }

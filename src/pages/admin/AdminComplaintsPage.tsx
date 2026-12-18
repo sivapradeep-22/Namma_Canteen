@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Button, EmptyState, Modal, PageHeader, ScopeNote } from '../../components';
+import { Button, EmptyState, Modal, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import type { Complaint, ComplaintCategory, ComplaintPriority, ComplaintStatus } from '../../types';
@@ -19,6 +19,7 @@ export function AdminComplaintsPage() {
   const [assignee, setAssignee] = useState('');
   const [resolution, setResolution] = useState('');
   const [internalNote, setInternalNote] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const filtered = useMemo(
     () =>
@@ -42,23 +43,28 @@ export function AdminComplaintsPage() {
     setInternalNote(ticket.internalNote ?? '');
   };
 
-  const handleSave = (event: FormEvent) => {
+  const handleSave = async (event: FormEvent) => {
     event.preventDefault();
     if (!editing) return;
-    updateComplaint(editing.id, {
-      status,
-      priority,
-      assigneeName: assignee.trim() || undefined,
-      resolution: resolution.trim() || undefined,
-      internalNote: internalNote.trim() || undefined,
-    });
-    setEditing(null);
+    setSaving(true);
+    try {
+      await updateComplaint(editing.id, {
+        status,
+        priority,
+        assigneeName: assignee.trim() || undefined,
+        resolution: resolution.trim() || undefined,
+        internalNote: internalNote.trim() || undefined,
+      });
+      setEditing(null);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
-        kicker="Track A (R2) · Interactive frontend demo · FR-102, FR-103"
+        kicker="Track A (R2) · PostgreSQL + SSE · FR-102, FR-103"
         title="Complaints"
         description="Triage student complaint tickets, assign owners, publish resolutions, and record private internal notes."
       />
@@ -271,13 +277,15 @@ export function AdminComplaintsPage() {
             />
           </div>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setEditing(null)}>
+            <Button variant="outline" onClick={() => setEditing(null)} disabled={saving}>
               Cancel
             </Button>
-            <Button type="submit">Save ticket</Button>
+            <Button type="submit" loading={saving}>
+              Save ticket
+            </Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

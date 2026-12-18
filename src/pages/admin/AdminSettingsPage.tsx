@@ -1,6 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button, Modal, PageHeader, ScopeNote } from '../../components';
+import { Button, Modal, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import type { SystemSettings } from '../../types';
@@ -11,26 +11,34 @@ export function AdminSettingsPage() {
 
   const [form, setForm] = useState<SystemSettings>(settings);
   const [resetOpen, setResetOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savingDemo, setSavingDemo] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
     setForm(settings);
   }, [settings]);
 
-  const handleSave = (event: FormEvent) => {
+  const handleSave = async (event: FormEvent) => {
     event.preventDefault();
-    updateSettings({
-      ...form,
-      taxRatePercent: Math.max(0, Math.min(28, Number(form.taxRatePercent) || 0)),
-      maxWalletBalance: Math.max(100, Number(form.maxWalletBalance) || 2000),
-      gracePeriodMinutes: Math.max(1, Math.min(60, Number(form.gracePeriodMinutes) || 15)),
-      dailyTokenLimit: Math.max(10, Math.min(999, Number(form.dailyTokenLimit) || 999)),
-      lowStockThreshold: Math.max(1, Math.min(50, Number(form.lowStockThreshold) || 5)),
-      lunchCheckInWindowHours: Math.max(1, Math.min(12, Number(form.lunchCheckInWindowHours) || 3)),
-    });
+    setSaving(true);
+    try {
+      await updateSettings({
+        ...form,
+        taxRatePercent: Math.max(0, Math.min(28, Number(form.taxRatePercent) || 0)),
+        maxWalletBalance: Math.max(100, Number(form.maxWalletBalance) || 2000),
+        gracePeriodMinutes: Math.max(1, Math.min(60, Number(form.gracePeriodMinutes) || 15)),
+        dailyTokenLimit: Math.max(10, Math.min(999, Number(form.dailyTokenLimit) || 999)),
+        lowStockThreshold: Math.max(1, Math.min(50, Number(form.lowStockThreshold) || 5)),
+        lunchCheckInWindowHours: Math.max(1, Math.min(12, Number(form.lunchCheckInWindowHours) || 3)),
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H08, D-6"
         title="System settings"
@@ -38,8 +46,9 @@ export function AdminSettingsPage() {
       />
 
       <ScopeNote track="track-b">
-        Changes persist in browser localStorage and are written to the Audit Log. Turning off Demo
-        Mode immediately disables the forced Demo expiry button on Staff Missed Pickups (FR-H08).
+        Changes persist in the PostgreSQL database, broadcast via SSE, and are written to the
+        append-only Audit Log. Turning off Demo Mode immediately disables demo role quick-login and
+        the forced Demo expiry button on Staff Missed Pickups (FR-H08).
       </ScopeNote>
 
       <form onSubmit={handleSave} className="space-y-6">
@@ -59,10 +68,16 @@ export function AdminSettingsPage() {
               <input
                 type="checkbox"
                 checked={form.demoMode}
-                onChange={(e) => {
+                disabled={savingDemo}
+                onChange={async (e) => {
                   const next = e.target.checked;
                   setForm((prev) => ({ ...prev, demoMode: next }));
-                  updateSettings({ demoMode: next });
+                  setSavingDemo(true);
+                  try {
+                    await updateSettings({ demoMode: next });
+                  } finally {
+                    setSavingDemo(false);
+                  }
                 }}
                 className="h-5 w-5 accent-brand"
               />
@@ -218,7 +233,9 @@ export function AdminSettingsPage() {
           </div>
 
           <div className="flex justify-end border-t border-line pt-4">
-            <Button type="submit">Save settings</Button>
+            <Button type="submit" loading={saving}>
+              Save settings
+            </Button>
           </div>
         </section>
       </form>
@@ -227,8 +244,8 @@ export function AdminSettingsPage() {
         <div>
           <h2 className="font-display text-base font-semibold text-ink">Reset demonstration data</h2>
           <p className="mt-0.5 text-xs text-ink-secondary">
-            Clears localStorage and restores the original seeded orders, wallets, menu items, and
-            audit log entries.
+            Re-seeds the PostgreSQL database with the original sample orders, wallets, menu items,
+            and system thresholds while preserving append-only audit logs.
           </p>
         </div>
         <Button variant="danger" onClick={() => setResetOpen(true)}>
@@ -241,24 +258,30 @@ export function AdminSettingsPage() {
         open={resetOpen}
         onClose={() => setResetOpen(false)}
         title="Reset all demonstration data?"
-        description="This removes orders, wallet changes, menu edits, and settings stored in this browser."
+        description="This restores sample orders, wallet balances, menu items, and settings in PostgreSQL."
         size="sm"
       >
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setResetOpen(false)}>
+          <Button variant="outline" onClick={() => setResetOpen(false)} disabled={resetting}>
             Cancel
           </Button>
           <Button
             variant="danger"
-            onClick={() => {
-              resetDemoData();
-              setResetOpen(false);
+            loading={resetting}
+            onClick={async () => {
+              setResetting(true);
+              try {
+                await resetDemoData();
+                setResetOpen(false);
+              } finally {
+                setResetting(false);
+              }
             }}
           >
             Confirm reset
           </Button>
         </div>
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

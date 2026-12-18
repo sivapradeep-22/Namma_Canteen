@@ -5,6 +5,17 @@ export { EmptyState } from './EmptyState';
 export { FoodImage } from './FoodImage';
 export { Modal } from './Modal';
 export { ModuleScaffold } from './ModuleScaffold';
+export {
+  AnimatedNumber,
+  LoadingSkeleton,
+  MOTION_EASE,
+  MotionRoot,
+  PageTransition,
+  SlideOverDrawer,
+  StaggerItem,
+  StaggerList,
+  WorkspaceSkeleton,
+} from './MotionPrimitives';
 export { OrderTimeline } from './OrderTimeline';
 export { PageHeader } from './PageHeader';
 export { ProgressBar } from './ProgressBar';

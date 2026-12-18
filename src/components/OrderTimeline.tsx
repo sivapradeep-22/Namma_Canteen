@@ -1,6 +1,8 @@
 import { Check, XCircle } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import type { OrderStatus } from '../types';
 import { cn } from '../utils';
+import { MOTION_EASE } from './MotionPrimitives';
 
 const STEPS: Array<{ key: OrderStatus; label: string; hint: string }> = [
   { key: 'received', label: 'Order Placed', hint: 'Token issued' },
@@ -11,6 +13,7 @@ const STEPS: Array<{ key: OrderStatus; label: string; hint: string }> = [
 ];
 
 export function OrderTimeline({ status, prepStarted }: { status: OrderStatus; prepStarted: boolean }) {
+  const reduced = useReducedMotion();
   const isTerminalError = status === 'cancelled' || status === 'missed_pickup' || status === 'failed';
   const currentIdx = STEPS.findIndex((s) => s.key === status);
 
@@ -27,7 +30,7 @@ export function OrderTimeline({ status, prepStarted }: { status: OrderStatus; pr
                 : 'Payment failed'}
           </p>
           <p className="text-xs opacity-90">
-            See the event log below for exact timestamps and any demo refund status.
+            See the event log below for exact timestamps and refund details.
           </p>
         </div>
       </div>
@@ -41,10 +44,19 @@ export function OrderTimeline({ status, prepStarted }: { status: OrderStatus; pr
         const active = currentIdx === idx && status !== 'collected';
         const skippedPrep = step.key === 'preparing' && currentIdx > idx && !prepStarted;
         return (
-          <li
+          <motion.li
             key={step.key}
+            animate={
+              reduced
+                ? undefined
+                : {
+                    scale: active ? 1.015 : 1,
+                    opacity: done || active ? 1 : 0.78,
+                  }
+            }
+            transition={{ duration: 0.24, ease: MOTION_EASE }}
             className={cn(
-              'flex items-start gap-3 rounded-lg border p-3 sm:flex-col sm:gap-2',
+              'flex items-start gap-3 rounded-lg border p-3 transition-colors duration-200 sm:flex-col sm:gap-2',
               active
                 ? 'border-action bg-action-soft'
                 : done
@@ -54,7 +66,7 @@ export function OrderTimeline({ status, prepStarted }: { status: OrderStatus; pr
           >
             <span
               className={cn(
-                'flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-xs font-semibold',
+                'flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-xs font-semibold transition-colors duration-200',
                 active
                   ? 'bg-action text-white'
                   : done
@@ -72,7 +84,7 @@ export function OrderTimeline({ status, prepStarted }: { status: OrderStatus; pr
                 {skippedPrep ? 'Skipped (packaged snack)' : step.hint}
               </p>
             </div>
-          </li>
+          </motion.li>
         );
       })}
     </ol>

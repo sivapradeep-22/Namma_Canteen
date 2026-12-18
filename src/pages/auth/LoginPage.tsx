@@ -7,26 +7,57 @@ import { useAppState } from '../../state';
 export function LoginPage() {
   useDocumentTitle('Sign In');
   const navigate = useNavigate();
-  const { admin, loginAsRole, loginDemo, staff, students } = useAppState();
+  const { demoAccounts, loginAsRole, loginDemo, loginWithGoogle, settings } = useAppState();
 
-  const [email, setEmail] = useState(students[0]?.email ?? 'ananya.k@campus.edu');
-  const [password, setPassword] = useState('demo1234');
+  const [email, setEmail] = useState('ananya.k@campus.edu');
+  const [password, setPassword] = useState('Namma@1234');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
-    const result = loginDemo(email, password);
-    if (!result.ok || !result.data) {
-      setError(result.message);
-      return;
+    setSubmitting(true);
+    try {
+      const result = await loginDemo(email, password);
+      if (!result.ok || !result.data) {
+        setError(result.message);
+        return;
+      }
+      navigate(`/${result.data.role}`);
+    } finally {
+      setSubmitting(false);
     }
-    navigate(`/${result.data.role}`);
   };
 
-  const quickEnter = (role: 'student' | 'staff' | 'admin', userId: string) => {
-    loginAsRole(role, userId);
-    navigate(`/${role}`);
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setSubmitting(true);
+    try {
+      const result = await loginWithGoogle();
+      if (!result.ok || !result.data) {
+        setError(result.message);
+        return;
+      }
+      navigate(`/${result.data.role}`);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const quickEnter = async (role: 'student' | 'staff' | 'admin', emailAddr: string) => {
+    setError('');
+    setSubmitting(true);
+    try {
+      const res = await loginAsRole(role, emailAddr);
+      if (res.ok) {
+        navigate(`/${role}`);
+      } else {
+        setError(res.message);
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -36,12 +67,13 @@ export function LoginPage() {
         Sign in to Namma Canteen
       </h1>
       <p className="mt-1.5 text-sm text-ink-secondary">
-        Use a campus demonstration account to enter your Student, Staff, or Admin workspace.
+        Sign in with your university email, Google account, or a seeded campus role below.
       </p>
 
       <ScopeNote track="track-b" className="mt-4">
-        Frontend demonstration authentication only. No passwords are sent to an external server.
-        Default demo card PIN for seeded students is 1234.
+        Authenticated via server-verified sessions and Firebase Auth against PostgreSQL. Seeded demo
+        password is <span className="font-mono font-semibold">Namma@1234</span> and default card PIN
+        is <span className="font-mono font-semibold">1234</span>.
       </ScopeNote>
 
       <form
@@ -82,61 +114,53 @@ export function LoginPage() {
           </p>
         )}
 
-        <Button type="submit" size="lg" className="w-full">
-          Sign in
+        <Button type="submit" size="lg" loading={submitting} className="w-full">
+          Sign in with email
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          disabled={submitting}
+          onClick={() => void handleGoogleSignIn()}
+          className="w-full"
+        >
+          Sign in with Google
         </Button>
 
         <p className="text-center text-xs text-ink-secondary">
           New student?{' '}
           <Link to="/register" className="font-medium text-action underline-offset-4 hover:underline">
-            Create a demo account
+            Register campus account
           </Link>
         </p>
       </form>
 
-      <section aria-label="Quick demo accounts" className="mt-6">
-        <p className="text-xs font-medium text-ink-muted">Quick demo sign-in</p>
-        <div className="mt-2.5 divide-y divide-line rounded-xl border border-line bg-surface">
-          {students.slice(0, 2).map((stu) => (
-            <button
-              key={stu.id}
-              type="button"
-              onClick={() => quickEnter('student', stu.id)}
-              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-canvas cursor-pointer"
-            >
-              <div>
-                <p className="font-medium text-ink">{stu.name}</p>
-                <p className="text-xs text-ink-muted">Student · {stu.email}</p>
-              </div>
-              <span className="text-xs font-medium text-action">Enter</span>
-            </button>
-          ))}
-          {staff[0] && (
-            <button
-              type="button"
-              onClick={() => quickEnter('staff', staff[0].id)}
-              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-canvas cursor-pointer"
-            >
-              <div>
-                <p className="font-medium text-ink">{staff[0].name}</p>
-                <p className="text-xs text-ink-muted">Staff · {staff[0].email}</p>
-              </div>
-              <span className="text-xs font-medium text-action">Enter</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => quickEnter('admin', admin.id)}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-canvas cursor-pointer"
-          >
-            <div>
-              <p className="font-medium text-ink">{admin.name}</p>
-              <p className="text-xs text-ink-muted">Admin · {admin.email}</p>
-            </div>
-            <span className="text-xs font-medium text-action">Enter</span>
-          </button>
-        </div>
-      </section>
+      {settings.demoMode && demoAccounts.length > 0 && (
+        <section aria-label="Quick demo accounts" className="mt-6">
+          <p className="text-xs font-medium text-ink-muted">Quick demo sign-in (Demo Mode active)</p>
+          <div className="mt-2.5 divide-y divide-line rounded-xl border border-line bg-surface">
+            {demoAccounts.map((acc) => (
+              <button
+                key={acc.id}
+                type="button"
+                disabled={submitting}
+                onClick={() => void quickEnter(acc.role, acc.email)}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-canvas cursor-pointer disabled:opacity-50"
+              >
+                <div>
+                  <p className="font-medium text-ink">{acc.name}</p>
+                  <p className="text-xs text-ink-muted capitalize">
+                    {acc.role} · {acc.email}
+                  </p>
+                </div>
+                <span className="text-xs font-medium text-action">Enter</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

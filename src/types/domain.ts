@@ -243,6 +243,7 @@ export interface Order {
   cancelNote?: string;
   items: OrderItem[];
   timeline: OrderStatusEvent[];
+  qrPayload?: string;
   createdAt: string;
   updatedAt: string;
 }

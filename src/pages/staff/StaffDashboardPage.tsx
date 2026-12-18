@@ -1,10 +1,11 @@
 import { AlertTriangle, ArrowRight, Megaphone } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Button,
   OrderStatusIndicator,
   PageHeader,
+  PageTransition,
   StatCard,
   StockStatusIndicator,
 } from '../../components';
@@ -30,6 +31,7 @@ export function StaffDashboardPage() {
     settings,
     stalls,
   } = useAppState();
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
 
   const stats = useMemo(
     () => ({
@@ -64,7 +66,7 @@ export function StaffDashboardPage() {
   const staffNotices = announcements.filter((a) => a.audience === 'all' || a.audience === 'staff');
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · Counter operations · FR-H18"
         title="Staff dashboard"
@@ -137,8 +139,16 @@ export function StaffDashboardPage() {
                     {primaryNext && primaryNext in NEXT_LABEL && (
                       <Button
                         size="sm"
+                        loading={busyOrderId === order.id}
                         variant={primaryNext === 'ready' || primaryNext === 'collected' ? 'success' : 'primary'}
-                        onClick={() => advanceOrderStatus(order.id, primaryNext)}
+                        onClick={async () => {
+                          setBusyOrderId(order.id);
+                          try {
+                            await advanceOrderStatus(order.id, primaryNext);
+                          } finally {
+                            setBusyOrderId(null);
+                          }
+                        }}
                       >
                         {NEXT_LABEL[primaryNext as keyof typeof NEXT_LABEL]}
                       </Button>
@@ -194,6 +204,6 @@ export function StaffDashboardPage() {
           </section>
         </aside>
       </div>
-    </div>
+    </PageTransition>
   );
 }

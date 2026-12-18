@@ -1,7 +1,7 @@
 import { LogOut } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, PageHeader } from '../../components';
+import { Button, PageHeader, PageTransition } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import type { DietaryTag, StudentPreferences } from '../../types';
@@ -12,7 +12,9 @@ const DIETARY_TAGS: DietaryTag[] = ['vegetarian', 'vegan', 'halal', 'jain-friend
 export function StudentProfilePage() {
   useDocumentTitle('Profile');
   const navigate = useNavigate();
-  const { activeStudent, loginAsRole, logout, students, updateStudentProfile } = useAppState();
+  const { activeStudent, demoAccounts, loginAsRole, logout, settings, students, updateStudentProfile } = useAppState();
+  const [saving, setSaving] = useState(false);
+  const [switchingId, setSwitchingId] = useState<string | null>(null);
 
   const [name, setName] = useState(activeStudent?.name ?? '');
   const [department, setDepartment] = useState(activeStudent?.department ?? '');
@@ -41,18 +43,35 @@ export function StudentProfilePage() {
     setDietary((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
   };
 
-  const handleSave = (event: FormEvent) => {
+  const handleSave = async (event: FormEvent) => {
     event.preventDefault();
-    updateStudentProfile({ name, department, dietaryPreferences: dietary, preferences: prefs });
+    setSaving(true);
+    try {
+      await updateStudentProfile({ name, department, dietaryPreferences: dietary, preferences: prefs });
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleSignOut = () => {
-    logout();
+  const handleSignOut = async () => {
+    await logout();
     navigate('/login');
   };
 
+  const switchableStudents =
+    demoAccounts.filter((d) => d.role === 'student').length > 0
+      ? demoAccounts.filter((d) => d.role === 'student')
+      : students.map((s) => ({
+          id: s.id,
+          name: s.name,
+          email: s.email,
+          role: 'student' as const,
+          rollNumber: s.rollNumber,
+          status: s.status,
+        }));
+
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H01, FR-H15 · FR-06"
         title="Student profile"
@@ -189,7 +208,7 @@ export function StudentProfilePage() {
             </label>
           </div>
 
-          <Button type="submit">Save changes</Button>
+          <Button type="submit" loading={saving}>Save changes</Button>
         </form>
 
         <aside className="space-y-4 lg:col-span-4">
@@ -204,33 +223,45 @@ export function StudentProfilePage() {
             </Link>
           </div>
 
-          <div className="rounded-xl border border-line bg-surface p-5 shadow-card">
-            <p className="text-xs font-semibold text-ink">Switch demo student</p>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Verify order history isolation (FR-H20) and per-student lunch tap-in state.
-            </p>
-            <ul className="mt-3 space-y-1.5">
-              {students.map((stu) => (
-                <li key={stu.id}>
-                  <button
-                    type="button"
-                    onClick={() => loginAsRole('student', stu.id)}
-                    className={cn(
-                      'flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors cursor-pointer',
-                      stu.id === activeStudent.id
-                        ? 'border-charcoal bg-charcoal text-white'
-                        : 'border-line bg-canvas text-ink hover:bg-surface-subtle',
-                    )}
-                  >
-                    <span className="font-medium">{stu.name}</span>
-                    <span className="font-mono opacity-80">{stu.rollNumber}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {settings.demoMode && (
+            <div className="rounded-xl border border-line bg-surface p-5 shadow-card">
+              <p className="text-xs font-semibold text-ink">Switch demo student</p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Verify order history isolation (FR-H20) and per-student lunch tap-in state.
+              </p>
+              <ul className="mt-3 space-y-1.5">
+                {switchableStudents.map((stu) => (
+                  <li key={stu.id}>
+                    <button
+                      type="button"
+                      disabled={switchingId !== null}
+                      onClick={async () => {
+                        setSwitchingId(stu.id);
+                        try {
+                          await loginAsRole('student', stu.id);
+                        } finally {
+                          setSwitchingId(null);
+                        }
+                      }}
+                      className={cn(
+                        'flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors cursor-pointer disabled:opacity-60',
+                        stu.id === activeStudent.id
+                          ? 'border-charcoal bg-charcoal text-white'
+                          : 'border-line bg-canvas text-ink hover:bg-surface-subtle',
+                      )}
+                    >
+                      <span className="font-medium">
+                        {switchingId === stu.id ? 'Switching...' : stu.name}
+                      </span>
+                      <span className="font-mono opacity-80">{stu.rollNumber ?? 'DEMO'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </aside>
       </div>
-    </div>
+    </PageTransition>
   );
 }

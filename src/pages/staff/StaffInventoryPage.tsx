@@ -5,6 +5,7 @@ import {
   EmptyState,
   Modal,
   PageHeader,
+  PageTransition,
   ScopeNote,
   StatCard,
   StockStatusIndicator,
@@ -73,6 +74,11 @@ export function StaffInventoryPage({ isAdmin = false }: { isAdmin?: boolean }) {
   const [wastePortions, setWastePortions] = useState('1');
   const [wasteReason, setWasteReason] = useState('');
   const [wasteError, setWasteError] = useState('');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [savingStock, setSavingStock] = useState(false);
+  const [savingIng, setSavingIng] = useState(false);
+  const [savingAdj, setSavingAdj] = useState(false);
+  const [savingWaste, setSavingWaste] = useState(false);
 
   const filteredMenu = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -117,42 +123,52 @@ export function StaffInventoryPage({ isAdmin = false }: { isAdmin?: boolean }) {
     setStockReason('');
   };
 
-  const handleSaveMenuStock = (event: FormEvent) => {
+  const handleSaveMenuStock = async (event: FormEvent) => {
     event.preventDefault();
     if (!stockTarget) return;
     const numeric = Number(stockQty);
     if (!Number.isFinite(numeric)) return;
-    updateMenuItemStock(
-      stockTarget.id,
-      Math.trunc(numeric),
-      stockMode,
-      stockReason || (stockMode === 'add' ? 'Kitchen restock' : 'Stock count corrected'),
-    );
-    setStockTarget(null);
+    setSavingStock(true);
+    try {
+      const res = await updateMenuItemStock(
+        stockTarget.id,
+        Math.trunc(numeric),
+        stockMode,
+        stockReason || (stockMode === 'add' ? 'Kitchen restock' : 'Stock count corrected'),
+      );
+      if (res.ok) setStockTarget(null);
+    } finally {
+      setSavingStock(false);
+    }
   };
 
-  const handleAddIngredient = (event: FormEvent) => {
+  const handleAddIngredient = async (event: FormEvent) => {
     event.preventDefault();
     setIngError('');
-    const res = addIngredient({
-      name: ingName,
-      unit: ingUnit,
-      currentStock: Number(ingCurrent),
-      minThreshold: Number(ingMin),
-      supplier: ingSupplier,
-    });
-    if (!res.ok) {
-      setIngError(res.message);
-      return;
+    setSavingIng(true);
+    try {
+      const res = await addIngredient({
+        name: ingName,
+        unit: ingUnit,
+        currentStock: Number(ingCurrent),
+        minThreshold: Number(ingMin),
+        supplier: ingSupplier,
+      });
+      if (!res.ok) {
+        setIngError(res.message);
+        return;
+      }
+      setAddIngOpen(false);
+      setIngName('');
+      setIngSupplier('');
+      setIngCurrent('10');
+      setIngMin('4');
+    } finally {
+      setSavingIng(false);
     }
-    setAddIngOpen(false);
-    setIngName('');
-    setIngSupplier('');
-    setIngCurrent('10');
-    setIngMin('4');
   };
 
-  const handleAdjustIngredient = (event: FormEvent) => {
+  const handleAdjustIngredient = async (event: FormEvent) => {
     event.preventDefault();
     if (!adjTarget) return;
     setAdjError('');
@@ -162,31 +178,41 @@ export function StaffInventoryPage({ isAdmin = false }: { isAdmin?: boolean }) {
       return;
     }
     const signed = adjType === 'delivery' ? Math.abs(raw) : raw;
-    const res = adjustIngredientStock(adjTarget.id, signed, adjReason, adjType);
-    if (!res.ok) {
-      setAdjError(res.message);
-      return;
+    setSavingAdj(true);
+    try {
+      const res = await adjustIngredientStock(adjTarget.id, signed, adjReason, adjType);
+      if (!res.ok) {
+        setAdjError(res.message);
+        return;
+      }
+      setAdjTarget(null);
+      setAdjReason('');
+    } finally {
+      setSavingAdj(false);
     }
-    setAdjTarget(null);
-    setAdjReason('');
   };
 
-  const handleLogWastage = (event: FormEvent) => {
+  const handleLogWastage = async (event: FormEvent) => {
     event.preventDefault();
     setWasteError('');
     const targetId = wasteItemId || activeMenu[0]?.id || '';
     const portions = Math.trunc(Number(wastePortions));
-    const res = recordWastage(targetId, portions, wasteReason);
-    if (!res.ok) {
-      setWasteError(res.message);
-      return;
+    setSavingWaste(true);
+    try {
+      const res = await recordWastage(targetId, portions, wasteReason);
+      if (!res.ok) {
+        setWasteError(res.message);
+        return;
+      }
+      setWastePortions('1');
+      setWasteReason('');
+    } finally {
+      setSavingWaste(false);
     }
-    setWastePortions('1');
-    setWasteReason('');
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker={
           isAdmin
@@ -322,7 +348,16 @@ export function StaffInventoryPage({ isAdmin = false }: { isAdmin?: boolean }) {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => updateMenuItemStock(item.id, 10, 'add', 'Quick +10 restock')}
+                              loading={busyKey === `${item.id}:add10`}
+                              disabled={busyKey !== null}
+                              onClick={async () => {
+                                setBusyKey(`${item.id}:add10`);
+                                try {
+                                  await updateMenuItemStock(item.id, 10, 'add', 'Quick +10 restock');
+                                } finally {
+                                  setBusyKey(null);
+                                }
+                              }}
                             >
                               +10
                             </Button>
@@ -332,7 +367,16 @@ export function StaffInventoryPage({ isAdmin = false }: { isAdmin?: boolean }) {
                             <Button
                               variant={item.manualAvailable ? 'ghost' : 'success'}
                               size="sm"
-                              onClick={() => toggleItemAvailability(item.id)}
+                              loading={busyKey === `${item.id}:avail`}
+                              disabled={busyKey !== null}
+                              onClick={async () => {
+                                setBusyKey(`${item.id}:avail`);
+                                try {
+                                  await toggleItemAvailability(item.id);
+                                } finally {
+                                  setBusyKey(null);
+                                }
+                              }}
                             >
                               {item.manualAvailable ? 'Mark sold out' : 'Restore'}
                             </Button>
@@ -486,7 +530,7 @@ export function StaffInventoryPage({ isAdmin = false }: { isAdmin?: boolean }) {
               />
             </div>
             {wasteError && <p className="text-xs font-medium text-danger">{wasteError}</p>}
-            <Button type="submit" variant="brand" className="w-full">
+            <Button type="submit" variant="brand" className="w-full" loading={savingWaste}>
               Log wastage record
             </Button>
           </form>
@@ -660,7 +704,7 @@ export function StaffInventoryPage({ isAdmin = false }: { isAdmin?: boolean }) {
             <Button variant="outline" onClick={() => setStockTarget(null)}>
               Cancel
             </Button>
-            <Button type="submit">Save stock</Button>
+            <Button type="submit" loading={savingStock}>Save stock</Button>
           </div>
         </form>
       </Modal>
@@ -748,7 +792,7 @@ export function StaffInventoryPage({ isAdmin = false }: { isAdmin?: boolean }) {
             <Button variant="outline" onClick={() => setAddIngOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">Add ingredient</Button>
+            <Button type="submit" loading={savingIng}>Add ingredient</Button>
           </div>
         </form>
       </Modal>
@@ -817,10 +861,10 @@ export function StaffInventoryPage({ isAdmin = false }: { isAdmin?: boolean }) {
             <Button variant="outline" onClick={() => setAdjTarget(null)}>
               Cancel
             </Button>
-            <Button type="submit">Record movement</Button>
+            <Button type="submit" loading={savingAdj}>Record movement</Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

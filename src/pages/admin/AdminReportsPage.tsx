@@ -1,7 +1,7 @@
 import { Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, EmptyState, PageHeader, ScopeNote } from '../../components';
+import { Button, EmptyState, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import { cn, downloadCsv, formatPaymentMethod, formatShortDateTime } from '../../utils';
@@ -231,9 +231,9 @@ export function AdminReportsPage() {
   }, [category, dateFrom, dateTo, menuItems, orders, payments, stalls, students, walletTransactions, wastageRecords]);
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
-        kicker="Track A (R1) · Interactive frontend demo · FR-87, FR-88"
+        kicker="Track A (R1) · PostgreSQL CSV extracts · FR-87, FR-88"
         title="Reports"
         description="Preview tabular operational extracts and download them directly as CSV files."
         actions={
@@ -256,9 +256,8 @@ export function AdminReportsPage() {
       />
 
       <ScopeNote track="track-a">
-        CSV export generates a real RFC-4180 file client-side from current browser demonstration
-        data. PDF report generation is not installed in this frontend build and is intentionally
-        omitted rather than simulated.
+        CSV export generates a real RFC-4180 file from live PostgreSQL records. PDF report generation
+        is not installed in this Track B release and is intentionally omitted rather than simulated.
       </ScopeNote>
 
       <div role="tablist" aria-label="Report categories" className="flex flex-wrap gap-2">
@@ -353,6 +352,6 @@ export function AdminReportsPage() {
           </table>
         </div>
       )}
-    </div>
+    </PageTransition>
   );
 }

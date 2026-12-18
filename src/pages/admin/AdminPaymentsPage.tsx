@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, EmptyState, PageHeader, ScopeNote, StatCard } from '../../components';
+import { Button, EmptyState, PageHeader, PageTransition, ScopeNote, StatCard } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import type { PaymentMethod, PaymentStatus, WalletTransactionType } from '../../types';
@@ -21,6 +21,7 @@ export function AdminPaymentsPage() {
   const [methodFilter, setMethodFilter] = useState<'all' | PaymentMethod>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | PaymentStatus>('all');
   const [walletTypeFilter, setWalletTypeFilter] = useState<'all' | WalletTransactionType>('all');
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const kpis = useMemo(() => {
     const wallet = payments
@@ -60,7 +61,7 @@ export function AdminPaymentsPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H05, FR-H06"
         title="Payments & wallet ledger"
@@ -200,7 +201,15 @@ export function AdminPaymentsPage() {
                           <Button
                             size="sm"
                             variant="success"
-                            onClick={() => recordCounterPayment(p.id, 'cash_counter')}
+                            loading={busyId === p.id}
+                            onClick={async () => {
+                              setBusyId(p.id);
+                              try {
+                                await recordCounterPayment(p.id, 'cash_counter');
+                              } finally {
+                                setBusyId(null);
+                              }
+                            }}
                           >
                             Record cash
                           </Button>
@@ -283,6 +292,6 @@ export function AdminPaymentsPage() {
           </div>
         </section>
       )}
-    </div>
+    </PageTransition>
   );
 }

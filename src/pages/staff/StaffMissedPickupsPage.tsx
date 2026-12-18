@@ -6,6 +6,7 @@ import {
   EmptyState,
   OrderStatusIndicator,
   PageHeader,
+  PageTransition,
   ProgressBar,
   ScopeNote,
   StatCard,
@@ -25,6 +26,7 @@ export function StaffMissedPickupsPage() {
   useDocumentTitle('Missed Pickups');
   const { expireReadyOrder, orders, settings, stalls } = useAppState();
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
@@ -52,8 +54,18 @@ export function StaffMissedPickupsPage() {
     return mins >= settings.gracePeriodMinutes;
   }).length;
 
+  const handleExpire = async (orderId: string, forceDemo: boolean) => {
+    const key = `${orderId}:${forceDemo ? 'demo' : 'grace'}`;
+    setBusyKey(key);
+    try {
+      await expireReadyOrder(orderId, forceDemo);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H07, FR-H08, D-1, D-6"
         title="Missed-pickup management"
@@ -168,16 +180,18 @@ export function StaffMissedPickupsPage() {
                     <Button
                       variant="danger"
                       size="sm"
-                      disabled={!isPastGrace}
-                      onClick={() => expireReadyOrder(order.id, false)}
+                      loading={busyKey === `${order.id}:grace`}
+                      disabled={!isPastGrace || busyKey !== null}
+                      onClick={() => handleExpire(order.id, false)}
                     >
                       Expire order
                     </Button>
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={!settings.demoMode}
-                      onClick={() => expireReadyOrder(order.id, true)}
+                      loading={busyKey === `${order.id}:demo`}
+                      disabled={!settings.demoMode || busyKey !== null}
+                      onClick={() => handleExpire(order.id, true)}
                     >
                       Demo expiry (skip grace)
                     </Button>
@@ -253,6 +267,6 @@ export function StaffMissedPickupsPage() {
           </div>
         )}
       </section>
-    </div>
+    </PageTransition>
   );
 }

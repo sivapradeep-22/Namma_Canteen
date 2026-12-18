@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button, FoodImage, Modal, PageHeader, ProgressBar, ScopeNote } from '../../components';
+import { Button, FoodImage, Modal, PageHeader, PageTransition, ProgressBar, ScopeNote } from '../../components';
 import { IMAGE_PRESET_OPTIONS, MEDIA_ASSETS } from '../../data';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
@@ -46,6 +46,10 @@ export function AdminStallsSlotsPage({ initialTab = 'stalls' }: { initialTab?: '
   const [maxPortions, setMaxPortions] = useState('45');
   const [slotActive, setSlotActive] = useState(true);
 
+  const [savingStall, setSavingStall] = useState(false);
+  const [savingSlot, setSavingSlot] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
   const openNewStall = () => {
     setEditingStallId(null);
     setStallName('');
@@ -72,20 +76,25 @@ export function AdminStallsSlotsPage({ initialTab = 'stalls' }: { initialTab?: '
     setStallOpen(true);
   };
 
-  const handleSaveStall = (event: FormEvent) => {
+  const handleSaveStall = async (event: FormEvent) => {
     event.preventDefault();
-    const res = saveStall({
-      id: editingStallId ?? undefined,
-      name: stallName,
-      category: stallCategory.trim() || 'General',
-      description: stallDesc.trim(),
-      imageUrl: stallImage,
-      openingTime: openTime,
-      closingTime: closeTime,
-      prepCapacityPerPeriod: Math.max(5, Number(prepCap) || 25),
-      isActive: stallActive,
-    });
-    if (res.ok) setStallOpen(false);
+    setSavingStall(true);
+    try {
+      const res = await saveStall({
+        id: editingStallId ?? undefined,
+        name: stallName,
+        category: stallCategory.trim() || 'General',
+        description: stallDesc.trim(),
+        imageUrl: stallImage,
+        openingTime: openTime,
+        closingTime: closeTime,
+        prepCapacityPerPeriod: Math.max(5, Number(prepCap) || 25),
+        isActive: stallActive,
+      });
+      if (res.ok) setStallOpen(false);
+    } finally {
+      setSavingStall(false);
+    }
   };
 
   const openNewSlot = () => {
@@ -106,22 +115,27 @@ export function AdminStallsSlotsPage({ initialTab = 'stalls' }: { initialTab?: '
     setSlotOpen(true);
   };
 
-  const handleSaveSlot = (event: FormEvent) => {
+  const handleSaveSlot = async (event: FormEvent) => {
     event.preventDefault();
-    const res = savePickupSlot({
-      id: editingSlotId ?? undefined,
-      slotTime,
-      label: slotLabel,
-      maxPortions: Math.max(5, Number(maxPortions) || 30),
-      isActive: slotActive,
-    });
-    if (res.ok) setSlotOpen(false);
+    setSavingSlot(true);
+    try {
+      const res = await savePickupSlot({
+        id: editingSlotId ?? undefined,
+        slotTime,
+        label: slotLabel,
+        maxPortions: Math.max(5, Number(maxPortions) || 30),
+        isActive: slotActive,
+      });
+      if (res.ok) setSlotOpen(false);
+    } finally {
+      setSavingSlot(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
-        kicker="Track A (R1) · Interactive frontend demo · FR-13 to FR-16, BR-02"
+        kicker="Track A (R1) · Integrated Track B persistence · FR-13 to FR-16, BR-02"
         title={tab === 'slots' ? 'Pickup slots' : 'Canteen, stalls & pickup slots'}
         description="Configure campus stalls, preparation capacities, and timed pickup slot limits."
         actions={
@@ -140,8 +154,8 @@ export function AdminStallsSlotsPage({ initialTab = 'stalls' }: { initialTab?: '
       />
 
       <ScopeNote track="track-a">
-        Track B operates a single canteen ({canteen.code}) with fixed demo configuration. Stall and
-        pickup-slot creation and editing are Track A (R1) features demonstrated in browser state.
+        Track B operates a single campus canteen ({canteen.code}). Stall and pickup-slot creation
+        and editing are Track A (R1) workflows persisted in PostgreSQL and synced across sessions.
       </ScopeNote>
 
       <section className="rounded-xl border border-line bg-surface p-5 shadow-card">
@@ -247,7 +261,15 @@ export function AdminStallsSlotsPage({ initialTab = 'stalls' }: { initialTab?: '
                     <Button
                       variant={stall.isActive ? 'ghost' : 'success'}
                       size="sm"
-                      onClick={() => toggleStallActive(stall.id)}
+                      loading={busyId === stall.id}
+                      onClick={async () => {
+                        setBusyId(stall.id);
+                        try {
+                          await toggleStallActive(stall.id);
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
                     >
                       {stall.isActive ? 'Close stall' : 'Open stall'}
                     </Button>
@@ -302,7 +324,15 @@ export function AdminStallsSlotsPage({ initialTab = 'stalls' }: { initialTab?: '
                         <Button
                           variant={slot.isActive ? 'ghost' : 'success'}
                           size="sm"
-                          onClick={() => toggleSlotActive(slot.id)}
+                          loading={busyId === slot.id}
+                          onClick={async () => {
+                            setBusyId(slot.id);
+                            try {
+                              await toggleSlotActive(slot.id);
+                            } finally {
+                              setBusyId(null);
+                            }
+                          }}
                         >
                           {slot.isActive ? 'Disable' : 'Enable'}
                         </Button>
@@ -430,10 +460,12 @@ export function AdminStallsSlotsPage({ initialTab = 'stalls' }: { initialTab?: '
             <span>Stall is open for orders</span>
           </label>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setStallOpen(false)}>
+            <Button variant="outline" onClick={() => setStallOpen(false)} disabled={savingStall}>
               Cancel
             </Button>
-            <Button type="submit">{editingStallId ? 'Save stall' : 'Create stall'}</Button>
+            <Button type="submit" loading={savingStall}>
+              {editingStallId ? 'Save stall' : 'Create stall'}
+            </Button>
           </div>
         </form>
       </Modal>
@@ -499,13 +531,15 @@ export function AdminStallsSlotsPage({ initialTab = 'stalls' }: { initialTab?: '
             <span>Available for student selection</span>
           </label>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setSlotOpen(false)}>
+            <Button variant="outline" onClick={() => setSlotOpen(false)} disabled={savingSlot}>
               Cancel
             </Button>
-            <Button type="submit">{editingSlotId ? 'Save slot' : 'Create slot'}</Button>
+            <Button type="submit" loading={savingSlot}>
+              {editingSlotId ? 'Save slot' : 'Create slot'}
+            </Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { EmptyState, PageHeader, ScopeNote } from '../../components';
+import { EmptyState, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import { cn, formatCurrency, formatShortDateTime } from '../../utils';
@@ -23,9 +23,9 @@ export function AdminPriceHistoryPage() {
   }, [priceHistory, query]);
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
-        kicker="Track A (R1) · Interactive frontend demo · FR-21, BR-08"
+        kicker="Track A (R1) · PostgreSQL versioned ledger · FR-21, BR-08"
         title="Price history"
         description="Chronological record of previous and updated menu prices. Existing orders retain their locked unit prices."
       />
@@ -99,6 +99,6 @@ export function AdminPriceHistoryPage() {
           </table>
         </div>
       )}
-    </div>
+    </PageTransition>
   );
 }

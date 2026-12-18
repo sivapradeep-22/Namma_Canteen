@@ -1,7 +1,7 @@
 import { Plus, Search } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, EmptyState, Modal, PageHeader, ScopeNote } from '../../components';
+import { Button, EmptyState, Modal, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import type { AccountStatus, Student } from '../../types';
@@ -37,6 +37,9 @@ export function AdminUsersPage({ mode }: { mode: 'students' | 'staff' }) {
   const [staffEmail, setStaffEmail] = useState('');
   const [staffStallIds, setStaffStallIds] = useState<string[]>([]);
   const [staffError, setStaffError] = useState('');
+  const [savingWallet, setSavingWallet] = useState(false);
+  const [savingStaff, setSavingStaff] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const filteredStudents = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -60,7 +63,7 @@ export function AdminUsersPage({ mode }: { mode: 'students' | 'staff' }) {
     });
   }, [query, staff, statusFilter]);
 
-  const handleAdjustWallet = (event: FormEvent) => {
+  const handleAdjustWallet = async (event: FormEvent) => {
     event.preventDefault();
     if (!walletTarget) return;
     setWalletError('');
@@ -69,41 +72,51 @@ export function AdminUsersPage({ mode }: { mode: 'students' | 'staff' }) {
       setWalletError('Enter a non-zero INR adjustment (negative to debit).');
       return;
     }
-    const res = adjustWallet(walletTarget.id, num, walletReason);
-    if (!res.ok) {
-      setWalletError(res.message);
-      return;
+    setSavingWallet(true);
+    try {
+      const res = await adjustWallet(walletTarget.id, num, walletReason);
+      if (!res.ok) {
+        setWalletError(res.message);
+        return;
+      }
+      setWalletTarget(null);
+      setWalletReason('');
+    } finally {
+      setSavingWallet(false);
     }
-    setWalletTarget(null);
-    setWalletReason('');
   };
 
-  const handleAddStaff = (event: FormEvent) => {
+  const handleAddStaff = async (event: FormEvent) => {
     event.preventDefault();
     setStaffError('');
-    const res = addStaffMember({
-      name: staffName,
-      email: staffEmail,
-      assignedStallIds: staffStallIds,
-    });
-    if (!res.ok) {
-      setStaffError(res.message);
-      return;
+    setSavingStaff(true);
+    try {
+      const res = await addStaffMember({
+        name: staffName,
+        email: staffEmail,
+        assignedStallIds: staffStallIds,
+      });
+      if (!res.ok) {
+        setStaffError(res.message);
+        return;
+      }
+      setAddStaffOpen(false);
+      setStaffName('');
+      setStaffEmail('');
+      setStaffStallIds([]);
+    } finally {
+      setSavingStaff(false);
     }
-    setAddStaffOpen(false);
-    setStaffName('');
-    setStaffEmail('');
-    setStaffStallIds([]);
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
-        kicker="Track A (R1) · Interactive frontend demo · FR-05, FR-10, FR-54"
+        kicker="Track A (R1) · PostgreSQL directory · FR-05, FR-10, FR-54"
         title={mode === 'students' ? 'Student management' : 'Staff management'}
         description={
           mode === 'students'
-            ? 'Review student profiles, simulated campus ID card status, and issue audited manual wallet adjustments.'
+            ? 'Review student profiles, campus ID card status, and issue audited manual wallet adjustments.'
             : 'Create staff accounts, assign stalls, and manage account access.'
         }
         actions={
@@ -130,8 +143,8 @@ export function AdminUsersPage({ mode }: { mode: 'students' | 'staff' }) {
       />
 
       <ScopeNote track="track-a">
-        Demonstration user directory stored locally in browser state. Every manual wallet adjustment
-        and status change writes an entry to the Audit Log.
+        User directory persisted in PostgreSQL. Every manual wallet adjustment and account status
+        change writes a permanent entry to the append-only Audit Log.
       </ScopeNote>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -223,7 +236,15 @@ export function AdminUsersPage({ mode }: { mode: 'students' | 'staff' }) {
                           <Button
                             variant={stu.status === 'active' ? 'ghost' : 'success'}
                             size="sm"
-                            onClick={() => toggleUserStatus('student', stu.id)}
+                            loading={busyKey === `student:${stu.id}`}
+                            onClick={async () => {
+                              setBusyKey(`student:${stu.id}`);
+                              try {
+                                await toggleUserStatus('student', stu.id);
+                              } finally {
+                                setBusyKey(null);
+                              }
+                            }}
                           >
                             {stu.status === 'active' ? 'Suspend' : 'Reactivate'}
                           </Button>
@@ -272,7 +293,15 @@ export function AdminUsersPage({ mode }: { mode: 'students' | 'staff' }) {
                   <Button
                     variant={member.status === 'active' ? 'outline' : 'success'}
                     size="sm"
-                    onClick={() => toggleUserStatus('staff', member.id)}
+                    loading={busyKey === `staff:${member.id}`}
+                    onClick={async () => {
+                      setBusyKey(`staff:${member.id}`);
+                      try {
+                        await toggleUserStatus('staff', member.id);
+                      } finally {
+                        setBusyKey(null);
+                      }
+                    }}
                   >
                     {member.status === 'active' ? 'Suspend' : 'Reactivate'}
                   </Button>
@@ -283,13 +312,22 @@ export function AdminUsersPage({ mode }: { mode: 'students' | 'staff' }) {
                 <div className="mt-2 flex flex-wrap gap-2">
                   {stalls.map((stall) => {
                     const assigned = member.assignedStallIds.includes(stall.id);
+                    const stallKey = `stall:${member.id}:${stall.id}`;
                     return (
                       <button
                         key={stall.id}
                         type="button"
-                        onClick={() => assignStaffStall(member.id, stall.id)}
+                        disabled={busyKey === stallKey}
+                        onClick={async () => {
+                          setBusyKey(stallKey);
+                          try {
+                            await assignStaffStall(member.id, stall.id);
+                          } finally {
+                            setBusyKey(null);
+                          }
+                        }}
                         className={cn(
-                          'min-h-8 rounded-lg border px-2.5 text-xs font-medium cursor-pointer transition-colors',
+                          'min-h-8 rounded-lg border px-2.5 text-xs font-medium cursor-pointer transition-colors disabled:opacity-60',
                           assigned
                             ? 'border-action bg-action-soft text-action'
                             : 'border-line bg-canvas text-ink-muted hover:text-ink',
@@ -348,10 +386,12 @@ export function AdminUsersPage({ mode }: { mode: 'students' | 'staff' }) {
           </div>
           {walletError && <p className="text-xs font-medium text-danger">{walletError}</p>}
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setWalletTarget(null)}>
+            <Button variant="outline" onClick={() => setWalletTarget(null)} disabled={savingWallet}>
               Cancel
             </Button>
-            <Button type="submit">Record adjustment</Button>
+            <Button type="submit" loading={savingWallet}>
+              Record adjustment
+            </Button>
           </div>
         </form>
       </Modal>
@@ -420,13 +460,15 @@ export function AdminUsersPage({ mode }: { mode: 'students' | 'staff' }) {
           </div>
           {staffError && <p className="text-xs font-medium text-danger">{staffError}</p>}
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setAddStaffOpen(false)}>
+            <Button variant="outline" onClick={() => setAddStaffOpen(false)} disabled={savingStaff}>
               Cancel
             </Button>
-            <Button type="submit">Add staff member</Button>
+            <Button type="submit" loading={savingStaff}>
+              Add staff member
+            </Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

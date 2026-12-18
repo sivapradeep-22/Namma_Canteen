@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { PageHeader, ScopeNote, StatCard } from '../../components';
+import { PageHeader, PageTransition, ScopeNote, StatCard } from '../../components';
 import { ChartTooltip } from '../../components/ChartTooltip';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
@@ -94,7 +94,7 @@ export function AdminDashboardPage() {
   const recentAudits = auditLogs.slice(0, 8);
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H14"
         title="Admin dashboard"
@@ -118,9 +118,9 @@ export function AdminDashboardPage() {
       />
 
       <ScopeNote track="track-b">
-        Figures reflect live browser demonstration state and sample seeded records. Revenue
-        excludes cancelled and failed orders and includes simulated wallet, demo UPI, and recorded
-        or pending counter orders.
+        Figures reflect live PostgreSQL database state and sample seeded records. Revenue excludes
+        cancelled and failed orders and includes simulated wallet, demo UPI, and recorded or pending
+        counter orders.
       </ScopeNote>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -314,6 +314,6 @@ export function AdminDashboardPage() {
           </ul>
         </section>
       </div>
-    </div>
+    </PageTransition>
   );
 }

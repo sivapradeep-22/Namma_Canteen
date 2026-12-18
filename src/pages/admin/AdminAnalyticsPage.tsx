@@ -14,7 +14,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Button, PageHeader, ScopeNote, StatCard } from '../../components';
+import { Button, PageHeader, PageTransition, ScopeNote, StatCard } from '../../components';
 import { ChartTooltip } from '../../components/ChartTooltip';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
@@ -223,9 +223,9 @@ export function AdminAnalyticsPage() {
     statusFilter !== 'all';
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
-        kicker="Track A (R2) · Interactive frontend demo · FR-90 to FR-92"
+        kicker="Track A (R2) · Live PostgreSQL analytics · FR-90 to FR-92"
         title="Analytics & insights"
         description="Explore sales trends, popular dishes, hourly demand, payment mix, wastage, and service quality."
         actions={
@@ -239,8 +239,8 @@ export function AdminAnalyticsPage() {
       />
 
       <ScopeNote track="track-a">
-        Sample demonstration data. Every chart and KPI below updates dynamically from the orders,
-        stock, wastage, feedback, and complaints currently stored in browser state.
+        Every chart and KPI below updates dynamically from the orders, stock, wastage, feedback, and
+        complaints stored in PostgreSQL and streamed live via SSE.
       </ScopeNote>
 
       <section
@@ -553,6 +553,6 @@ export function AdminAnalyticsPage() {
           )}
         </section>
       </div>
-    </div>
+    </PageTransition>
   );
 }

@@ -7,6 +7,9 @@ import {
   Modal,
   OrderStatusIndicator,
   PageHeader,
+  PageTransition,
+  StaggerItem,
+  StaggerList,
   TokenQrPass,
 } from '../../components';
 import { useDocumentTitle } from '../../hooks';
@@ -78,7 +81,7 @@ export function StudentOrdersPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H13, FR-H20"
         title="My orders"
@@ -159,63 +162,64 @@ export function StudentOrdersPage() {
           }
         />
       ) : (
-        <div className="space-y-4">
+        <StaggerList className="space-y-4">
           {visible.map((order) => (
-            <article
-              key={order.id}
-              className="rounded-xl border border-line bg-surface p-5 shadow-card"
-            >
-              <div className="flex flex-col justify-between gap-3 border-b border-line pb-3.5 sm:flex-row sm:items-center">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <Link
-                    to={`/student/orders/${order.id}`}
-                    className="font-mono text-lg font-bold text-ink hover:text-action tabular-nums"
-                  >
-                    {order.token}
-                  </Link>
-                  <OrderStatusIndicator status={order.status} />
-                  <span className="text-xs text-ink-muted tabular-nums">
-                    {formatShortDateTime(order.createdAt)}
-                  </span>
-                </div>
-                <p className="font-mono text-base font-semibold text-ink tabular-nums">
-                  {formatCurrency(order.total)}
-                </p>
-              </div>
-
-              <div className="mt-3.5 grid grid-cols-1 gap-4 md:grid-cols-12 md:items-center">
-                <div className="md:col-span-7">
-                  <p className="text-sm text-ink">
-                    {order.items.map((i) => `${i.quantity}× ${i.nameSnapshot}`).join(', ')}
-                  </p>
-                  <p className="mt-1 text-xs text-ink-muted">
-                    {order.pickupLabel ?? 'Counter pickup'} · {formatPaymentMethod(order.paymentMethod)} · Payment:{' '}
-                    <span className="capitalize text-ink-secondary">{order.paymentStatus}</span>
+            <StaggerItem key={order.id}>
+              <article
+                className="rounded-xl border border-line bg-surface p-5 shadow-card transition-colors hover:border-line-strong"
+              >
+                <div className="flex flex-col justify-between gap-3 border-b border-line pb-3.5 sm:flex-row sm:items-center">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Link
+                      to={`/student/orders/${order.id}`}
+                      className="font-mono text-lg font-bold text-ink hover:text-action tabular-nums"
+                    >
+                      {order.token}
+                    </Link>
+                    <OrderStatusIndicator status={order.status} />
+                    <span className="text-xs text-ink-muted tabular-nums">
+                      {formatShortDateTime(order.createdAt)}
+                    </span>
+                  </div>
+                  <p className="font-mono text-base font-semibold text-ink tabular-nums">
+                    {formatCurrency(order.total)}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 md:col-span-5 md:justify-end">
-                  {(order.status === 'ready' || isActiveOrderStatus(order.status)) && (
-                    <Button variant="outline" size="sm" onClick={() => setPassOrder(order)}>
-                      <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Pickup Pass</span>
+                <div className="mt-3.5 grid grid-cols-1 gap-4 md:grid-cols-12 md:items-center">
+                  <div className="md:col-span-7">
+                    <p className="text-sm text-ink">
+                      {order.items.map((i) => `${i.quantity}× ${i.nameSnapshot}`).join(', ')}
+                    </p>
+                    <p className="mt-1 text-xs text-ink-muted">
+                      {order.pickupLabel ?? 'Counter pickup'} · {formatPaymentMethod(order.paymentMethod)} · Payment:{' '}
+                      <span className="capitalize text-ink-secondary">{order.paymentStatus}</span>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 md:col-span-5 md:justify-end">
+                    {(order.status === 'ready' || isActiveOrderStatus(order.status)) && (
+                      <Button variant="outline" size="sm" onClick={() => setPassOrder(order)}>
+                        <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Pickup Pass</span>
+                      </Button>
+                    )}
+                    <Button variant="outline" size="sm" onClick={() => handleReorder(order.id)}>
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Reorder</span>
                     </Button>
-                  )}
-                  <Button variant="outline" size="sm" onClick={() => handleReorder(order.id)}>
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Reorder</span>
-                  </Button>
-                  <Link
-                    to={`/student/orders/${order.id}`}
-                    className="inline-flex min-h-9 items-center rounded-lg bg-action px-3.5 text-xs font-medium text-white hover:bg-action-hover"
-                  >
-                    {isActiveOrderStatus(order.status) ? 'Track order' : 'View details'}
-                  </Link>
+                    <Link
+                      to={`/student/orders/${order.id}`}
+                      className="inline-flex min-h-9 items-center rounded-lg bg-action px-3.5 text-xs font-medium text-white hover:bg-action-hover"
+                    >
+                      {isActiveOrderStatus(order.status) ? 'Track order' : 'View details'}
+                    </Link>
+                  </div>
                 </div>
-              </div>
-            </article>
+              </article>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerList>
       )}
 
       <Modal
@@ -230,9 +234,10 @@ export function StudentOrdersPage() {
             canteenName={canteen.name}
             pickupLabel={passOrder.pickupLabel}
             studentName={passOrder.studentName}
+            qrPayload={passOrder.qrPayload}
           />
         )}
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

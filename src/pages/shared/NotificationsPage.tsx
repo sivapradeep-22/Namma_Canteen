@@ -1,6 +1,6 @@
 import { CheckCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Button, EmptyState, PageHeader, ScopeNote } from '../../components';
+import { Button, EmptyState, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import type { NotificationType, UserRole } from '../../types';
@@ -20,6 +20,7 @@ export function NotificationsPage({ role, embedded = false }: { role: UserRole; 
   const { activeStudent, markAllNotificationsRead, markNotificationRead, notifications } = useAppState();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [typeFilter, setTypeFilter] = useState<'all' | NotificationType>('all');
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const scoped = useMemo(
     () =>
@@ -44,12 +45,24 @@ export function NotificationsPage({ role, embedded = false }: { role: UserRole; 
   const unreadCount = scoped.filter((n) => !n.isRead).length;
 
   return (
-    <div className="space-y-5">
+    <PageTransition className="space-y-5">
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-lg font-semibold text-ink">Admin alerts feed</h2>
           {unreadCount > 0 && (
-            <Button variant="outline" size="sm" onClick={() => markAllNotificationsRead(role)}>
+            <Button
+              variant="outline"
+              size="sm"
+              loading={busyId === 'all'}
+              onClick={async () => {
+                setBusyId('all');
+                try {
+                  await markAllNotificationsRead(role);
+                } finally {
+                  setBusyId(null);
+                }
+              }}
+            >
               <CheckCheck className="h-4 w-4" aria-hidden="true" />
               <span>Mark all read ({unreadCount})</span>
             </Button>
@@ -58,12 +71,23 @@ export function NotificationsPage({ role, embedded = false }: { role: UserRole; 
       ) : (
         <>
           <PageHeader
-            kicker="Track A (R1) · Interactive frontend demo · FR-80"
+            kicker="Track A (R1) · Live SSE & PostgreSQL · FR-80"
             title="Notifications"
             description="Order status updates, pickup alerts, stock warnings, and administrative announcements."
             actions={
               unreadCount > 0 ? (
-                <Button variant="outline" onClick={() => markAllNotificationsRead(role)}>
+                <Button
+                  variant="outline"
+                  loading={busyId === 'all'}
+                  onClick={async () => {
+                    setBusyId('all');
+                    try {
+                      await markAllNotificationsRead(role);
+                    } finally {
+                      setBusyId(null);
+                    }
+                  }}
+                >
                   <CheckCheck className="h-4 w-4" aria-hidden="true" />
                   <span>Mark all read ({unreadCount})</span>
                 </Button>
@@ -72,8 +96,8 @@ export function NotificationsPage({ role, embedded = false }: { role: UserRole; 
           />
 
           <ScopeNote track="track-a">
-            Demonstration in-app notifications generated from local workspace actions. No push, SMS, or
-            WebSocket delivery service is connected.
+            In-app notifications stored in PostgreSQL and delivered in real time over Server-Sent
+            Events (SSE). External SMS and push gateways are reserved for Track A deployment.
           </ScopeNote>
         </>
       )}
@@ -149,7 +173,19 @@ export function NotificationsPage({ role, embedded = false }: { role: UserRole; 
                 <p className="mt-0.5 text-sm text-ink-secondary">{item.message}</p>
               </div>
               {!item.isRead && (
-                <Button variant="outline" size="sm" onClick={() => markNotificationRead(item.id)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={busyId === item.id}
+                  onClick={async () => {
+                    setBusyId(item.id);
+                    try {
+                      await markNotificationRead(item.id);
+                    } finally {
+                      setBusyId(null);
+                    }
+                  }}
+                >
                   Mark read
                 </Button>
               )}
@@ -157,6 +193,6 @@ export function NotificationsPage({ role, embedded = false }: { role: UserRole; 
           ))}
         </ul>
       )}
-    </div>
+    </PageTransition>
   );
 }

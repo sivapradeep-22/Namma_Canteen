@@ -1,7 +1,8 @@
-import { ChevronDown, ChevronRight, Menu, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BrandMark, SkipLink } from '../components';
+import { ChevronDown, ChevronRight, LogOut, Menu, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { BrandMark, MOTION_EASE, PageTransition, SkipLink, WorkspaceSkeleton } from '../components';
 import { isPlannedTrack } from '../navigation';
 import { useAppState } from '../state';
 import type { AppRouteDefinition, UserRole } from '../types';
@@ -26,13 +27,34 @@ export function SidebarShell({ role, roleLabel, rootPath, sections, allRoutes }:
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const { pathname } = useLocation();
-  const { admin, getUnreadNotificationCount, loginAsRole, session, staff } = useAppState();
+  const navigate = useNavigate();
+  const reduced = useReducedMotion();
+  const autoLoginAttemptedRef = useRef(false);
+
+  const {
+    admin,
+    connectionStatus,
+    getUnreadNotificationCount,
+    isLoading,
+    loginAsRole,
+    logout,
+    session,
+    settings,
+    staff,
+  } = useAppState();
 
   useEffect(() => {
-    if (session.role !== role) {
-      loginAsRole(role);
+    if (isLoading) return;
+    if (session.isAuthenticated && session.role === role) return;
+    if (!settings.demoMode) {
+      navigate('/login', { replace: true });
+      return;
     }
-  }, [loginAsRole, role, session.role]);
+    if (!autoLoginAttemptedRef.current && (!session.isAuthenticated || session.role !== role)) {
+      autoLoginAttemptedRef.current = true;
+      void loginAsRole(role);
+    }
+  }, [isLoading, loginAsRole, navigate, role, session.isAuthenticated, session.role, settings.demoMode]);
 
   const activeRoute =
     allRoutes.find((route) => route.path === pathname) ??
@@ -146,7 +168,22 @@ export function SidebarShell({ role, roleLabel, rootPath, sections, allRoutes }:
 
       <div className="border-t border-line px-4 py-3 text-xs text-ink-muted">
         <p className="truncate font-medium text-ink">{userName}</p>
-        <p className="mt-0.5">{roleLabel} · Frontend demo</p>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <span>
+            {roleLabel} ·{' '}
+            {connectionStatus === 'live' ? 'Live' : connectionStatus === 'reconnecting' ? 'Syncing' : 'Offline'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              void logout().then(() => navigate('/login'));
+            }}
+            className="inline-flex items-center gap-1 text-ink-secondary hover:text-danger cursor-pointer"
+          >
+            <LogOut className="h-3 w-3" aria-hidden="true" />
+            <span>Sign out</span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -159,22 +196,34 @@ export function SidebarShell({ role, roleLabel, rootPath, sections, allRoutes }:
         {renderSidebarContent(false)}
       </aside>
 
-      {drawerOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
-          <button
-            type="button"
-            aria-label="Dismiss navigation overlay"
-            onClick={() => setDrawerOpen(false)}
-            className="fixed inset-0 bg-charcoal/40"
-          />
-          <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-line shadow-drawer">
-            {renderSidebarContent(true)}
-          </aside>
-        </div>
-      )}
+      <AnimatePresence>
+        {drawerOpen && (
+          <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+            <motion.button
+              type="button"
+              aria-label="Dismiss navigation overlay"
+              onClick={() => setDrawerOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reduced ? 0.01 : 0.18 }}
+              className="fixed inset-0 bg-charcoal/40"
+            />
+            <motion.aside
+              initial={reduced ? { opacity: 0 } : { x: '-100%' }}
+              animate={reduced ? { opacity: 1 } : { x: 0 }}
+              exit={reduced ? { opacity: 0 } : { x: '-100%' }}
+              transition={{ duration: reduced ? 0.01 : 0.24, ease: MOTION_EASE }}
+              className="relative z-10 h-full w-72 max-w-[85vw] border-r border-line shadow-drawer"
+            >
+              {renderSidebarContent(true)}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-line bg-surface px-4 lg:px-6">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-line bg-surface px-4 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -194,16 +243,27 @@ export function SidebarShell({ role, roleLabel, rootPath, sections, allRoutes }:
             </nav>
           </div>
 
-          <Link
-            to="/"
-            className="inline-flex min-h-9 items-center rounded-lg border border-line bg-surface px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-subtle whitespace-nowrap shrink-0"
-          >
-            Switch workspace
-          </Link>
+          <div className="flex items-center gap-3">
+            <span className="hidden font-mono text-[11px] uppercase tracking-wide text-ink-muted sm:inline">
+              {connectionStatus === 'live' ? 'Live DB' : connectionStatus === 'reconnecting' ? 'Syncing' : 'Offline'}
+            </span>
+            <Link
+              to="/"
+              className="inline-flex min-h-9 items-center rounded-lg border border-line bg-surface px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-subtle whitespace-nowrap shrink-0"
+            >
+              Switch workspace
+            </Link>
+          </div>
         </header>
 
-        <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6 lg:px-8">
-          <Outlet />
+        <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-7 sm:px-6 lg:px-8">
+          {isLoading || session.role !== role ? (
+            <WorkspaceSkeleton />
+          ) : (
+            <PageTransition key={pathname}>
+              <Outlet />
+            </PageTransition>
+          )}
         </main>
       </div>
     </div>

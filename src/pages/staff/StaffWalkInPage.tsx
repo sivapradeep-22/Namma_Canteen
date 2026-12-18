@@ -1,7 +1,7 @@
 import { Minus, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, PageHeader, ScopeNote } from '../../components';
+import { Button, PageHeader, PageTransition, ScopeNote } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import { formatCurrency } from '../../utils';
@@ -17,6 +17,7 @@ export function StaffWalkInPage() {
   const [lines, setLines] = useState<Array<{ foodItemId: string; quantity: number }>>([]);
   const [lastToken, setLastToken] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const availableItems = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -55,36 +56,41 @@ export function StaffWalkInPage() {
 
   const selectedStudent = students.find((s) => s.id === studentId);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setError('');
     setLastToken(null);
-    const res = placeWalkInOrder({
-      customerName: selectedStudent?.name ?? customerName,
-      studentId: selectedStudent?.id ?? null,
-      items: lines,
-      paymentMethod,
-    });
-    if (!res.ok || !res.data) {
-      setError(res.message);
-      return;
+    setSubmitting(true);
+    try {
+      const res = await placeWalkInOrder({
+        customerName: selectedStudent?.name ?? customerName,
+        studentId: selectedStudent?.id ?? null,
+        items: lines,
+        paymentMethod,
+      });
+      if (!res.ok || !res.data) {
+        setError(res.message);
+        return;
+      }
+      setLastToken(res.data.order.token);
+      setLines([]);
+      setCustomerName('');
+      setStudentId('');
+    } finally {
+      setSubmitting(false);
     }
-    setLastToken(res.data.order.token);
-    setLines([]);
-    setCustomerName('');
-    setStudentId('');
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
-        kicker="Track A (R1) · Interactive frontend demo · FR-69"
+        kicker="Track A (R1) · Live PostgreSQL queue · FR-69"
         title="Walk-in orders"
         description="Place counter or help-desk orders directly into the live queue and generate a token."
       />
 
       <ScopeNote track="track-a">
-        Walk-in ordering is assigned to Track A (requires ORDER_ON_BEHALF permission on a live
-        server). Orders created here sync straight into the shared demonstration queue.
+        Walk-in ordering enforces the server-side <span className="font-mono">ORDER_ON_BEHALF</span>{' '}
+        permission and syncs immediately via PostgreSQL and SSE into the live queue.
       </ScopeNote>
 
       {lastToken && (
@@ -234,11 +240,11 @@ export function StaffWalkInPage() {
 
           {error && <p role="alert" className="text-xs text-danger">{error}</p>}
 
-          <Button size="lg" className="w-full" disabled={lines.length === 0} onClick={handleSubmit}>
+          <Button size="lg" className="w-full" loading={submitting} disabled={lines.length === 0} onClick={handleSubmit}>
             Generate token &amp; submit
           </Button>
         </aside>
       </div>
-    </div>
+    </PageTransition>
   );
 }

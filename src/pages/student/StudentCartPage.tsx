@@ -1,6 +1,6 @@
 import { ArrowRight, Minus, Plus, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, EmptyState, FoodImage, PageHeader } from '../../components';
+import { Button, EmptyState, FoodImage, PageHeader, PageTransition } from '../../components';
 import { useDocumentTitle } from '../../hooks';
 import { useAppState } from '../../state';
 import { formatCurrency } from '../../utils';
@@ -42,7 +42,7 @@ export function StudentCartPage() {
 
   if (cart.length === 0) {
     return (
-      <div className="space-y-6">
+      <PageTransition className="space-y-6">
         <PageHeader kicker="Track B · FR-H16" title="Your cart" />
         <EmptyState
           title="Your cart is empty"
@@ -56,12 +56,12 @@ export function StudentCartPage() {
             </Link>
           }
         />
-      </div>
+      </PageTransition>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <PageHeader
         kicker="Track B · FR-H16"
         title="Your cart"
@@ -219,6 +219,6 @@ export function StudentCartPage() {
           </p>
         </aside>
       </div>
-    </div>
+    </PageTransition>
   );
 }

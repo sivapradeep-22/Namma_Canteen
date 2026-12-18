@@ -16,16 +16,22 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
-    const result = registerStudent({ name, email, rollNumber, department, password, pin });
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    setSubmitting(true);
+    try {
+      const result = await registerStudent({ name, email, rollNumber, department, password, pin });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      navigate('/student');
+    } finally {
+      setSubmitting(false);
     }
-    navigate('/student');
   };
 
   return (
@@ -35,13 +41,12 @@ export function RegisterPage() {
         Student registration
       </h1>
       <p className="mt-1.5 text-sm text-ink-secondary">
-        Creates a demonstration student profile, wallet (₹250 starter credit), and simulated ID card
-        record.
+        Creates a student profile, campus wallet (₹250 starter credit), and hashed ID card PIN in PostgreSQL.
       </p>
 
       <ScopeNote track="track-b" className="mt-4">
-        Demo registration stores records only in your browser. Your 4–6 digit card PIN is hashed
-        with a non-cryptographic demo digest for simulated tap-in and unfreeze checks.
+        Your password and 4–6 digit card PIN are salted and hashed with cryptographic scrypt on the
+        server and never stored in plaintext.
       </ScopeNote>
 
       <form
@@ -86,6 +91,7 @@ export function RegisterPage() {
             <input
               id="reg-roll"
               type="text"
+              required
               value={rollNumber}
               onChange={(e) => setRollNumber(e.target.value)}
               placeholder="CS25B021"
@@ -147,8 +153,8 @@ export function RegisterPage() {
           </p>
         )}
 
-        <Button type="submit" size="lg" className="w-full">
-          Create demo student account
+        <Button type="submit" size="lg" loading={submitting} className="w-full">
+          Create student account
         </Button>
 
         <p className="text-center text-xs text-ink-secondary">

@@ -6,6 +6,9 @@ import {
   FoodImage,
   Modal,
   OrderStatusIndicator,
+  PageTransition,
+  StaggerItem,
+  StaggerList,
   StockStatusIndicator,
   TokenQrPass,
 } from '../../components';
@@ -120,7 +123,7 @@ export function StudentHomePage() {
   const firstName = activeStudent?.name.split(' ')[0] ?? 'Student';
 
   return (
-    <div className="space-y-10">
+    <PageTransition className="space-y-10">
       {/* Compact demo campus context selector bar */}
       <section
         aria-label="Demonstration campus context"
@@ -443,7 +446,7 @@ export function StudentHomePage() {
             Explore all items
           </Link>
         </div>
-        <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <StaggerList className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {popularDishes.map((item) => {
             const stall = stalls.find((s) => s.id === item.stallId);
             const rating = stallRatings[item.stallId];
@@ -451,15 +454,17 @@ export function StudentHomePage() {
             const stockStatus = getStockStatus(available ? item.stockCount : 0, settings.lowStockThreshold);
 
             return (
-              <article
-                key={item.id}
-                className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-colors hover:border-line-strong"
-              >
-                <FoodImage
-                  src={item.imageUrl}
-                  alt={item.name}
-                  className="aspect-[4/3] w-full"
-                />
+              <StaggerItem key={item.id}>
+                <article
+                  className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-colors hover:border-line-strong"
+                >
+                  <div className="overflow-hidden">
+                    <FoodImage
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
+                    />
+                  </div>
                 <div className="flex flex-1 flex-col justify-between p-4">
                   <div>
                     <p className="text-xs text-ink-muted">
@@ -502,10 +507,11 @@ export function StudentHomePage() {
                     </Button>
                   </div>
                 </div>
-              </article>
+                </article>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerList>
       </section>
 
       {/* Recommended Stalls */}
@@ -642,9 +648,10 @@ export function StudentHomePage() {
             canteenName={canteen.name}
             pickupLabel={passOrder.pickupLabel}
             studentName={passOrder.studentName}
+            qrPayload={passOrder.qrPayload}
           />
         )}
       </Modal>
-    </div>
+    </PageTransition>
   );
 }
